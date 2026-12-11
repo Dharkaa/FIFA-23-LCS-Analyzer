@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · FIFA 23 LCS Analyzer</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=2">
+</head>
+<body data-page="{{.Active}}"
+      data-max-population="{{.Limits.MaxPopulation}}"
+      data-max-dp="{{.Limits.MaxDP}}"
+      data-max-benchmark="{{.Limits.MaxBenchmarkN}}"
+      data-max-repetitions="{{.Limits.MaxRepetitions}}"
+      data-player-count="{{if .Summary}}{{.Summary.PlayerCount}}{{else}}0{{end}}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="/" class="{{if eq .Active "index"}}active{{end}}">Dashboard</a>
+        <a href="/dataset" class="{{if eq .Active "dataset"}}active{{end}}">Dataset</a>
+        <a href="/ranking" class="{{if eq .Active "ranking"}}active{{end}}">Ranking</a>
+        <a href="/analysis" class="{{if eq .Active "analysis"}}active{{end}}">Analisis LCS</a>
+        <a href="/dp" class="{{if eq .Active "dp"}}active{{end}}">Tabel DP</a>
+        <a href="/performance" class="{{if eq .Active "performance"}}active{{end}}">Performa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {{if .LoadError}}
+    <div class="alert alert-error" style="margin-bottom:20px">
+      <strong>Dataset gagal dimuat.</strong> {{.LoadError}}<br>
+      Pastikan file <code>FIFA23_official_data.csv</code> berada di <code>dataset/raw/</code> lalu jalankan ulang server.
+    </div>
+    {{end}}
+    {{template "content" .}}
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Dataset: <a href="https://www.kaggle.com/datasets/bryanb/fifa-player-stats-database/data?select=FIFA23_official_data.csv" target="_blank" rel="noopener">FIFA Player Stats Database – Kaggle (bryanb)</a>, file <code>FIFA23_official_data.csv</code>.
+      Metode: Same Population Ranking Comparison dengan LCS iteratif &amp; rekursif.
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+  {{block "scripts" .}}{{end}}
+</body>
+</html>

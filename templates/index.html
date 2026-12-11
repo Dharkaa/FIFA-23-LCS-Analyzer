@@ -1,0 +1,84 @@
+{{define "content"}}
+<section class="page-header">
+  <div class="eyebrow">Tugas Besar · Analisis Algoritma</div>
+  <h1>FIFA 23 LCS Analyzer</h1>
+  <p>Membandingkan urutan peringkat pemain berdasarkan <span class="badge badge-overall">Overall</span> dan
+    <span class="badge badge-potential">Potential</span> menggunakan <strong>Longest Common Subsequence</strong>,
+    dengan dua implementasi: iteratif (bottom-up DP) dan rekursif (top-down DP + memoization).</p>
+</section>
+
+{{if .Summary}}
+<section class="grid grid-4">
+  <div class="card stat">
+    <div class="stat-label">Pemain valid</div>
+    <div class="stat-value">{{fmtInt .Summary.PlayerCount}}</div>
+    <div class="stat-sub">dari {{fmtInt .Summary.RowsRead}} baris dibaca</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Status validasi</div>
+    <div class="stat-value" style="font-size:20px;margin-top:8px">
+      {{if .Summary.Valid}}<span class="badge badge-success">✓ {{.Summary.Status}}</span>{{else}}<span class="badge badge-warning">{{.Summary.Status}}</span>{{end}}
+    </div>
+    <div class="stat-sub">{{.Summary.RejectedCount}} baris ditolak</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Rentang Overall</div>
+    <div class="stat-value" style="color:var(--color-overall)">{{.Summary.OverallMin}}–{{.Summary.OverallMax}}</div>
+    <div class="stat-sub">kolom <code>Overall</code></div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Rentang Potential</div>
+    <div class="stat-value" style="color:var(--color-potential)">{{.Summary.PotentialMin}}–{{.Summary.PotentialMax}}</div>
+    <div class="stat-sub">kolom <code>Potential</code></div>
+  </div>
+</section>
+{{end}}
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Cara kerja</h2>
+    <ol class="steps mt">
+      <li><div>Muat dan validasi <code>{{if .Summary}}{{.Summary.File}}{{else}}FIFA23_official_data.csv{{end}}</code>, lalu bentuk <strong>satu populasi</strong> (semua pemain, filter, atau sampel ber-seed).</div></li>
+      <li><div>Salin populasi dua kali: urutkan berdasarkan Overall ↓ dan Potential ↓. Nilai sama diurutkan dengan Player ID ↑.</div></li>
+      <li><div>Bentuk dua sequence Player ID, lalu jalankan LCS iteratif dan rekursif pada pasangan sequence yang identik.</div></li>
+      <li><div>Validasi: panjang kedua hasil sama dan sequence LCS adalah subsequence dari kedua ranking.</div></li>
+    </ol>
+  </div>
+  <div class="card card-accent-lcs">
+    <h2>Analisis terakhir</h2>
+    <div id="last-run" class="mt">
+      <p class="muted">Belum ada analisis di browser ini. Mulai dari halaman Ranking Comparison.</p>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="/ranking">Ranking Comparison</a>
+      <a class="btn btn-secondary" href="/analysis">Analisis LCS</a>
+      <a class="btn btn-secondary" href="/performance">Performance Analysis</a>
+    </div>
+  </div>
+</section>
+
+<section class="card mt-lg">
+  <h2>Apa yang diukur LCS di sini?</h2>
+  <p class="muted" style="margin-bottom:0">LCS mencari subsequence terpanjang berisi Player ID yang urutan relatifnya sama pada ranking Overall dan ranking Potential.
+    Angka <em>LCS Similarity = panjang LCS / ukuran populasi × 100%</em> adalah proporsi tersebut — <strong>bukan</strong> korelasi statistik,
+    <strong>bukan</strong> persentase pemain dengan peringkat identik, dan <strong>bukan</strong> ukuran kualitas pemain.</p>
+</section>
+{{end}}
+
+{{define "scripts"}}
+<script>
+  (function () {
+    var last = App.store.get("lastRun");
+    if (!last) return;
+    var el = document.getElementById("last-run");
+    el.innerHTML =
+      '<dl class="kv">' +
+      "<dt>Populasi</dt><dd>" + App.esc(last.criteria) + "</dd>" +
+      "<dt>Ukuran</dt><dd>" + App.fmtInt(last.size) + " pemain</dd>" +
+      "<dt>Panjang LCS</dt><dd>" + App.fmtInt(last.lcs) + "</dd>" +
+      "<dt>LCS Similarity</dt><dd>" + App.fmtPct(last.similarity) + "</dd>" +
+      "<dt>Waktu</dt><dd>" + App.esc(new Date(last.at).toLocaleString("id-ID")) + "</dd>" +
+      "</dl>";
+  })();
+</script>
+{{end}}

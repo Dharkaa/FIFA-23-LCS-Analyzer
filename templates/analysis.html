@@ -1,0 +1,87 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>LCS Analysis</h1>
+  <p>Sequence Player ID dari kedua ranking, hasil LCS iteratif dan rekursif, serta validasinya. ID berwarna ungu termasuk dalam LCS.</p>
+</section>
+
+{{template "population-form" (dict "DefaultSize" 500 "Max" .Limits.MaxPopulation "Button" "Jalankan LCS")}}
+
+<div id="results" class="hidden">
+  <section class="grid grid-3 mt-lg">
+    <div class="card card-accent-lcs">
+      <div class="stat-label">LCS Similarity</div>
+      <div class="stat-value" id="sim">–</div>
+      <div class="meter" aria-hidden="true"><span id="sim-bar" style="width:0"></span></div>
+      <div class="stat-sub" id="sim-text"></div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Panjang</div>
+      <dl class="kv mt">
+        <dt>Sequence Overall (n)</dt><dd class="num" id="len-x">–</dd>
+        <dt>Sequence Potential (m)</dt><dd class="num" id="len-y">–</dd>
+        <dt>LCS iteratif</dt><dd class="num" id="len-it">–</dd>
+        <dt>LCS rekursif</dt><dd class="num" id="len-rec">–</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="stat-label">Waktu eksekusi (satu kali jalan)</div>
+      <dl class="kv mt">
+        <dt><span class="badge badge-overall">Iteratif</span></dt><dd class="num" id="t-it">–</dd>
+        <dt><span class="badge" style="background:#FEF3C7;color:#92400E">Rekursif + memo</span></dt><dd class="num" id="t-rec">–</dd>
+      </dl>
+      <p class="muted small" style="margin-bottom:0">Untuk perbandingan yang layak dilaporkan, gunakan halaman Performa (median beberapa pengulangan).</p>
+    </div>
+  </section>
+
+  <section class="card mt card-accent-lcs" id="baseline-card">
+    <div class="card-header">
+      <div><h2>Pembanding: urutan acak</h2><p>Berapa panjang LCS yang muncul secara kebetulan untuk populasi berukuran sama? Patokan ini membuat angka LCS bisa ditafsirkan.</p></div>
+      <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
+    </div>
+    <div class="bars" id="baseline-bars"></div>
+    <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header"><h2>Validasi hasil</h2><span id="valid-badge"></span></div>
+    <ul class="checklist" id="checklist"></ul>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-overall">
+      <div class="seq-label"><h3>Sequence X — ranking Overall</h3><span class="muted small" id="x-info"></span></div>
+      <div class="seq" id="seq-x"></div>
+    </div>
+    <div class="card card-accent-potential">
+      <div class="seq-label"><h3>Sequence Y — ranking Potential</h3><span class="muted small" id="y-info"></span></div>
+      <div class="seq" id="seq-y"></div>
+    </div>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Iteratif (Bottom-Up DP)</h3><span class="badge badge-lcs" id="it-len"></span></div>
+      <div class="seq" id="seq-it"></div>
+    </div>
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Rekursif (Top-Down + Memoization)</h3><span class="badge badge-lcs" id="rec-len"></span></div>
+      <div class="seq" id="seq-rec"></div>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header">
+      <div><h2>Pemain dalam LCS</h2><p>Diurutkan sesuai urutan dalam LCS. Peringkatnya naik secara konsisten di kedua ranking.</p></div>
+      <button class="btn btn-secondary btn-sm" id="export">Export CSV</button>
+    </div>
+    <div class="table-wrap tall">
+      <table class="table">
+        <thead><tr><th class="r">Urutan LCS</th><th class="r">ID</th><th>Nama</th><th>Klub</th><th>Posisi</th><th class="r">Usia</th><th class="r">OVR</th><th class="r">Rank OVR</th><th class="r">POT</th><th class="r">Rank POT</th></tr></thead>
+        <tbody id="tb-lcs"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}
+
+{{define "scripts"}}<script src="/static/js/analysis.js"></script>{{end}}

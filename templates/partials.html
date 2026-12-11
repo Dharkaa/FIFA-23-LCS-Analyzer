@@ -1,0 +1,50 @@
+{{define "population-form"}}
+<form class="card population-form" id="population-form" novalidate>
+  <div class="card-header">
+    <div>
+      <h2>Populasi analisis</h2>
+      <p>Satu populasi yang sama dipakai untuk ranking Overall dan Potential. Filter dan sampel tidak memakai nilai Overall/Potential.</p>
+    </div>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label for="f-mode">Mode populasi</label>
+      <select id="f-mode" name="mode">
+        <option value="sample">Sampel deterministik</option>
+        <option value="all_valid">Seluruh pemain valid (setelah filter)</option>
+      </select>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-size">Ukuran sampel (N)</label>
+      <input id="f-size" name="sample_size" type="number" min="1" step="1" value="{{.DefaultSize}}">
+      <div class="hint">Maks. {{.Max}} pemain</div>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-seed">Seed</label>
+      <input id="f-seed" name="seed" type="number" step="1" value="42">
+    </div>
+    <div class="field">
+      <label for="f-position">Posisi</label>
+      <select id="f-position" name="position"><option value="">Semua posisi</option></select>
+    </div>
+    <div class="field">
+      <label for="f-club">Klub</label>
+      <input id="f-club" name="club" list="club-list" placeholder="Semua klub" autocomplete="off">
+      <datalist id="club-list"></datalist>
+    </div>
+    <div class="field">
+      <label for="f-age-min">Usia min</label>
+      <input id="f-age-min" name="age_min" type="number" min="1" step="1" placeholder="—">
+    </div>
+    <div class="field">
+      <label for="f-age-max">Usia maks</label>
+      <input id="f-age-max" name="age_max" type="number" min="1" step="1" placeholder="—">
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" id="submit-btn">{{.Button}}</button>
+    <span class="muted small" id="form-note"></span>
+  </div>
+  <div class="alert alert-error mt hidden" id="form-error" role="alert"></div>
+</form>
+{{end}}

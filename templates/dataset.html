@@ -1,0 +1,94 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>Dataset Overview</h1>
+  <p>Ringkasan hasil loader saat server dijalankan. Semua angka dihitung langsung dari file CSV, bukan hardcode.</p>
+</section>
+
+{{with .Summary}}
+<section class="grid grid-4">
+  <div class="card stat"><div class="stat-label">Baris dibaca</div><div class="stat-value">{{fmtInt .RowsRead}}</div></div>
+  <div class="card stat"><div class="stat-label">Pemain valid</div><div class="stat-value">{{fmtInt .PlayerCount}}</div></div>
+  <div class="card stat"><div class="stat-label">ID unik</div><div class="stat-value">{{fmtInt .UniqueIDs}}</div></div>
+  <div class="card stat"><div class="stat-label">Baris ditolak</div><div class="stat-value" {{if gt .RejectedCount 0}}style="color:var(--color-error)"{{end}}>{{fmtInt .RejectedCount}}</div></div>
+</section>
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Sumber & file</h2>
+    <dl class="kv mt">
+      <dt>Dataset</dt><dd>FIFA Player Stats Database (Kaggle · bryanb)</dd>
+      <dt>Edisi</dt><dd>FIFA 23 saja</dd>
+      <dt>File</dt><dd><code>{{.File}}</code></dd>
+      <dt>Lokasi</dt><dd><code>{{.Path}}</code></dd>
+      <dt>Tautan</dt><dd><a href="{{.SourceURL}}" target="_blank" rel="noopener">Halaman Kaggle</a></dd>
+      <dt>Jumlah kolom</dt><dd>{{.ColumnCount}}</dd>
+      <dt>BOM UTF-8</dt><dd>{{if .HasBOM}}Ada (ditangani){{else}}Tidak ada{{end}}</dd>
+      <dt>Status</dt><dd>{{if .Valid}}<span class="badge badge-success">✓ {{.Status}}</span>{{else}}<span class="badge badge-warning">{{.Status}}</span>{{end}}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Kolom yang digunakan</h2>
+    <div class="table-wrap mt">
+      <table class="table">
+        <thead><tr><th>Kolom</th><th>Peran</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>ID</code></td><td>Kunci unik & elemen sequence</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Name</code></td><td>Label tampilan</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Overall</code></td><td>Dasar ranking pertama</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Potential</code></td><td>Dasar ranking kedua</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          {{range .OptionalColumns}}
+          <tr><td><code>{{.}}</code></td><td>Metadata / filter opsional</td><td><span class="badge badge-neutral">opsional ✓</span></td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Kolom <code>Position</code> pada file berbentuk <code>&lt;span class="pos pos28"&gt;SUB</code>; loader mengambil teks setelah tanda <code>&gt;</code> terakhir. Nilai <code>nan</code> dianggap kosong.</p>
+  </div>
+</section>
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Rentang rating</h2>
+    <dl class="kv mt">
+      <dt>Overall</dt><dd><span class="badge badge-overall">{{.OverallMin}} – {{.OverallMax}}</span></dd>
+      <dt>Potential</dt><dd><span class="badge badge-potential">{{.PotentialMin}} – {{.PotentialMax}}</span></dd>
+      <dt>Rentang valid</dt><dd>1 – 99 (di luar rentang → baris ditolak)</dd>
+      <dt>ID duplikat</dt><dd>{{if .DuplicateIDs}}{{len .DuplicateIDs}} ID duplikat{{else}}Tidak ditemukan{{end}}</dd>
+      <dt>Peringatan</dt><dd>{{.WarningCount}} baris</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Semua kolom pada header</h2>
+    <div class="seq mt">{{range .Columns}}<span class="chip">{{.}}</span>{{end}}</div>
+  </div>
+</section>
+
+<section class="card mt-lg">
+  <div class="card-header">
+    <div><h2>Baris tidak valid</h2><p>Baris yang ditolak dilaporkan lengkap dengan nomor baris dan alasan — tidak ada yang dihapus diam-diam.</p></div>
+  </div>
+  {{if .RejectedRows}}
+  <div class="table-wrap tall">
+    <table class="table">
+      <thead><tr><th class="r">Baris</th><th>ID</th><th>Alasan</th></tr></thead>
+      <tbody>{{range .RejectedRows}}<tr><td class="r">{{.Line}}</td><td><code>{{.ID}}</code></td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{if .IssuesTruncated}}<p class="muted small">Hanya 100 baris pertama yang ditampilkan.</p>{{end}}
+  {{else}}
+  <div class="alert alert-success">Tidak ada baris yang ditolak. Semua {{fmtInt .RowsRead}} baris memenuhi validasi kolom inti.</div>
+  {{end}}
+  {{if .Warnings}}
+  <h3 class="mt">Peringatan (pemain tetap dipakai)</h3>
+  <div class="table-wrap tall">
+    <table class="table">
+      <thead><tr><th class="r">Baris</th><th>ID</th><th>Keterangan</th></tr></thead>
+      <tbody>{{range .Warnings}}<tr><td class="r">{{.Line}}</td><td><code>{{.ID}}</code></td><td>{{.Reason}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{end}}
+</section>
+{{else}}
+<div class="card empty">Dataset belum tersedia.</div>
+{{end}}
+{{end}}

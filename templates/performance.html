@@ -1,0 +1,97 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>Performance Analysis</h1>
+  <p>Benchmark LCS iteratif dan rekursif + memoization pada pasangan sequence yang identik. Waktu parsing CSV, sorting ranking, HTTP, dan render grafik tidak ikut diukur.</p>
+</section>
+
+<form class="card" id="bench-form" novalidate>
+  <div class="card-header">
+    <div><h2>Konfigurasi benchmark</h2><p>Ukuran maks. {{fmtInt .Limits.MaxBenchmarkN}} per titik, {{.Limits.MaxRepetitions}} pengulangan. Ukuran lebih besar jalankan lewat <code>go test -bench</code>.</p></div>
+  </div>
+  <div class="form-grid">
+    <div class="field" style="grid-column: span 2">
+      <label for="b-sizes">Ukuran input (n, dipisah koma)</label>
+      <input id="b-sizes" name="sizes" value="10, 20, 50, 100, 200, 500, 1000">
+    </div>
+    <div class="field">
+      <label for="b-reps">Pengulangan</label>
+      <input id="b-reps" name="repetitions" type="number" min="1" max="{{.Limits.MaxRepetitions}}" value="10">
+    </div>
+    <div class="field">
+      <label for="b-seed">Seed</label>
+      <input id="b-seed" name="seed" type="number" value="42">
+    </div>
+    <div class="field" style="grid-column: span 2">
+      <label for="b-pattern">Sumber / pola input</label>
+      <select id="b-pattern" name="pattern">
+        <option value="dataset">Studi kasus FIFA 23 — sampel ber-seed, ranking Overall vs Potential</option>
+        <option value="near_identical">Sintetis — ranking hampir sama</option>
+        <option value="random">Sintetis — permutasi acak (banyak perubahan urutan)</option>
+        <option value="block_moves">Sintetis — blok elemen berpindah posisi</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" id="bench-btn">Jalankan Benchmark</button>
+    <span class="muted small" id="bench-note"></span>
+  </div>
+  <div class="alert alert-error mt hidden" id="bench-error" role="alert"></div>
+</form>
+
+<div id="results" class="hidden">
+  <section class="grid grid-2 mt-lg">
+    <div class="card">
+      <div class="card-header"><div><h2>Waktu eksekusi (median)</h2><p>milidetik terhadap ukuran input n (= m)</p></div></div>
+      <div class="chart-box"><canvas id="chart-time" role="img" aria-label="Grafik waktu eksekusi LCS iteratif dan rekursif"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><h2>Memori dialokasikan per eksekusi</h2><p>megabyte di heap (tabel DP/memo int32 + hasil); stack rekursi tidak termasuk. Kedua garis berimpit bila alokasinya sama.</p></div></div>
+      <div class="chart-box"><canvas id="chart-mem" role="img" aria-label="Grafik memori LCS iteratif dan rekursif"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header">
+      <div><h2>Tabel hasil</h2><p id="bench-sub"></p></div>
+      <button class="btn btn-secondary btn-sm" id="export">Export CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr>
+          <th class="r">n</th><th class="r">m</th><th class="r">Panjang LCS</th>
+          <th class="r">Iteratif (median)</th><th class="r">Rekursif (median)</th>
+          <th class="r" title="waktu median ÷ (n × m)">Iteratif / sel</th><th class="r" title="waktu median ÷ (n × m)">Rekursif / sel</th><th class="r">Rasio rek/it</th>
+          <th class="r">Memori it</th><th class="r">Memori rek</th><th class="r">Sel memo dihitung</th><th>Valid</th>
+        </tr></thead>
+        <tbody id="tb-bench"></tbody>
+      </table>
+    </div>
+    <div class="alert alert-info mt" id="per-cell-note"></div>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card">
+      <h2>Kondisi eksperimen</h2>
+      <dl class="kv mt" id="env"></dl>
+    </div>
+    <div class="card">
+      <h2>Kompleksitas teoretis</h2>
+      <div class="table-wrap mt">
+        <table class="table">
+          <thead><tr><th>Implementasi</th><th>Waktu terburuk</th><th>Ruang</th></tr></thead>
+          <tbody>
+            <tr><td>Iteratif Bottom-Up</td><td><code>O(n × m)</code></td><td><code>O(n × m)</code></td></tr>
+            <tr><td>Rekursif Top-Down + Memo</td><td><code>O(n × m)</code></td><td><code>O(n × m)</code> + stack ≤ n+m</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small" style="margin-bottom:0">Rekursif umumnya lebih lambat karena overhead pemanggilan fungsi dan akses memori yang tidak berurutan, meskipun pada beberapa pola ia hanya menghitung sebagian sel (kolom “Sel memo dihitung”).</p>
+    </div>
+  </section>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script src="/static/vendor/chart.js"></script>
+<script src="/static/js/benchmark.js"></script>
+{{end}}

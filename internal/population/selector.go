@@ -1,0 +1,184 @@
+// Package population membentuk SATU populasi pemain yang dipakai bersama
+// oleh ranking Overall dan ranking Potential (metode Same Population).
+//
+// Filter dan sampling di sini tidak pernah memakai nilai Overall atau Potential.
+package population
+
+import (
+	"fmt"
+	"math/rand"
+	"sort"
+	"strings"
+
+	"fifa23-lcs-analyzer/internal/data"
+)
+
+// Mode pembentukan populasi.
+const (
+	ModeAllValid = "all_valid" // semua pemain valid setelah filter
+	ModeSample   = "sample"    // sampel deterministik berukuran N dengan seed
+)
+
+// Filters adalah filter metadata bersama. Nilai nil/kosong berarti tidak dipakai.
+type Filters struct {
+	Position *string `json:"position"`
+	Club     *string `json:"club"`
+	AgeMin   *int    `json:"age_min"`
+	AgeMax   *int    `json:"age_max"`
+}
+
+// Config adalah permintaan pembentukan populasi.
+type Config struct {
+	Mode       string  `json:"mode"`
+	SampleSize int     `json:"sample_size"`
+	Seed       int64   `json:"seed"`
+	Filters    Filters `json:"filters"`
+}
+
+// Population adalah hasil pembentukan populasi bersama.
+type Population struct {
+	Players      []data.Player `json:"-"` // diurutkan berdasarkan ID ascending
+	Mode         string        `json:"mode"`
+	Size         int           `json:"size"`
+	FilteredSize int           `json:"filtered_size"` // ukuran setelah filter, sebelum sampling
+	SampleSize   int           `json:"sample_size,omitempty"`
+	Seed         int64         `json:"seed"`
+	Filters      Filters       `json:"filters"`
+	Criteria     string        `json:"criteria"`
+}
+
+// InputError menandai kesalahan input pengguna (dipetakan ke HTTP 400).
+type InputError struct{ Msg string }
+
+func (e *InputError) Error() string { return e.Msg }
+
+func inputErr(format string, a ...any) error { return &InputError{Msg: fmt.Sprintf(format, a...)} }
+
+// Build membentuk populasi bersama dari daftar pemain valid.
+// maxSize adalah batas aman ukuran populasi (0 = tanpa batas).
+func Build(players []data.Player, cfg Config, maxSize int) (*Population, error) {
+	if cfg.Mode == "" {
+		cfg.Mode = ModeAllValid
+	}
+	if cfg.Mode != ModeAllValid && cfg.Mode != ModeSample {
+		return nil, inputErr("mode populasi %q tidak dikenal (gunakan %q atau %q)", cfg.Mode, ModeAllValid, ModeSample)
+	}
+	f := cleanFilters(cfg.Filters)
+	if f.AgeMin != nil && f.AgeMax != nil && *f.AgeMin > *f.AgeMax {
+		return nil, inputErr("age_min (%d) lebih besar dari age_max (%d)", *f.AgeMin, *f.AgeMax)
+	}
+
+	// 1) Filter bersama — diterapkan sekali, sebelum ranking apa pun dibuat.
+	filtered := Filter(players, f)
+	sort.Slice(filtered, func(i, j int) bool { return filtered[i].ID < filtered[j].ID })
+	if len(filtered) == 0 {
+		return nil, inputErr("tidak ada pemain yang memenuhi filter")
+	}
+
+	pop := &Population{Mode: cfg.Mode, FilteredSize: len(filtered), Seed: cfg.Seed, Filters: f}
+
+	// 2) Sampling deterministik opsional — tanpa melihat Overall/Potential.
+	switch cfg.Mode {
+	case ModeAllValid:
+		if maxSize > 0 && len(filtered) > maxSize {
+			return nil, inputErr("populasi berisi %d pemain, melebihi batas aman %d. Gunakan mode sampel atau filter yang lebih sempit", len(filtered), maxSize)
+		}
+		pop.Players = filtered
+	case ModeSample:
+		if cfg.SampleSize <= 0 {
+			return nil, inputErr("ukuran sampel harus lebih dari 0")
+		}
+		if cfg.SampleSize > len(filtered) {
+			return nil, inputErr("ukuran sampel %d melebihi jumlah pemain setelah filter (%d)", cfg.SampleSize, len(filtered))
+		}
+		if maxSize > 0 && cfg.SampleSize > maxSize {
+			return nil, inputErr("ukuran sampel %d melebihi batas aman %d", cfg.SampleSize, maxSize)
+		}
+		pop.Players = Sample(filtered, cfg.SampleSize, cfg.Seed)
+		pop.SampleSize = cfg.SampleSize
+	}
+	pop.Size = len(pop.Players)
+	pop.Criteria = describe(pop)
+	return pop, nil
+}
+
+// Filter mengembalikan salinan pemain yang memenuhi filter metadata.
+// Filter usia hanya meloloskan pemain dengan usia yang diketahui.
+func Filter(players []data.Player, f Filters) []data.Player {
+	out := make([]data.Player, 0, len(players))
+	for _, p := range players {
+		if f.Position != nil && !strings.EqualFold(p.Position, *f.Position) {
+			continue
+		}
+		if f.Club != nil && !strings.EqualFold(p.Club, *f.Club) {
+			continue
+		}
+		if f.AgeMin != nil && (p.Age == 0 || p.Age < *f.AgeMin) {
+			continue
+		}
+		if f.AgeMax != nil && (p.Age == 0 || p.Age > *f.AgeMax) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// Sample mengambil k pemain secara deterministik dari players (yang sudah diurutkan
+// berdasarkan ID) memakai partial Fisher–Yates dengan seed. Hasil diurutkan ID ascending.
+// Seed dan parameter yang sama selalu menghasilkan anggota yang sama.
+func Sample(players []data.Player, k int, seed int64) []data.Player {
+	pool := append([]data.Player(nil), players...)
+	rng := rand.New(rand.NewSource(seed))
+	for i := 0; i < k; i++ {
+		j := i + rng.Intn(len(pool)-i)
+		pool[i], pool[j] = pool[j], pool[i]
+	}
+	out := pool[:k:k]
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+func cleanFilters(f Filters) Filters {
+	if f.Position != nil {
+		v := strings.TrimSpace(*f.Position)
+		if v == "" {
+			f.Position = nil
+		} else {
+			f.Position = &v
+		}
+	}
+	if f.Club != nil {
+		v := strings.TrimSpace(*f.Club)
+		if v == "" {
+			f.Club = nil
+		} else {
+			f.Club = &v
+		}
+	}
+	return f
+}
+
+func describe(p *Population) string {
+	var parts []string
+	if p.Filters.Position != nil {
+		parts = append(parts, "posisi = "+*p.Filters.Position)
+	}
+	if p.Filters.Club != nil {
+		parts = append(parts, "klub = "+*p.Filters.Club)
+	}
+	if p.Filters.AgeMin != nil {
+		parts = append(parts, fmt.Sprintf("usia ≥ %d", *p.Filters.AgeMin))
+	}
+	if p.Filters.AgeMax != nil {
+		parts = append(parts, fmt.Sprintf("usia ≤ %d", *p.Filters.AgeMax))
+	}
+	filter := "tanpa filter"
+	if len(parts) > 0 {
+		filter = "filter: " + strings.Join(parts, ", ")
+	}
+	if p.Mode == ModeSample {
+		return fmt.Sprintf("Sampel deterministik %d dari %d pemain valid (%s), seed %d", p.Size, p.FilteredSize, filter, p.Seed)
+	}
+	return fmt.Sprintf("Seluruh %d pemain valid (%s)", p.Size, filter)
+}

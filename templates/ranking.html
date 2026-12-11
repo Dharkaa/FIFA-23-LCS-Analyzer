@@ -1,0 +1,60 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>Ranking Comparison</h1>
+  <p>Bentuk satu populasi, urutkan salinannya berdasarkan Overall dan Potential (tie-breaker: Player ID ascending), lalu bandingkan kedua sequence dengan LCS.</p>
+</section>
+
+{{template "population-form" (dict "DefaultSize" 500 "Max" .Limits.MaxPopulation "Button" "Compare Rankings")}}
+
+<div id="results" class="hidden">
+  <section class="grid grid-4 mt-lg">
+    <div class="card stat"><div class="stat-label">Ukuran populasi</div><div class="stat-value" id="s-size">–</div><div class="stat-sub" id="s-criteria"></div></div>
+    <div class="card stat"><div class="stat-label">Panjang LCS</div><div class="stat-value" style="color:var(--color-lcs)" id="s-lcs">–</div><div class="stat-sub" id="s-match"></div></div>
+    <div class="card stat"><div class="stat-label">LCS Similarity</div><div class="stat-value" id="s-sim">–</div><div class="stat-sub">panjang LCS / ukuran populasi</div></div>
+    <div class="card stat"><div class="stat-label">Peringkat identik</div><div class="stat-value" id="s-same">–</div><div class="stat-sub">pemain dengan nomor peringkat sama (info tambahan)</div></div>
+  </section>
+
+  <section class="card mt card-accent-lcs" id="baseline-card">
+    <div class="card-header">
+      <div><h2>Pembanding: urutan acak</h2><p>Berapa panjang LCS yang muncul secara kebetulan untuk populasi berukuran sama? Patokan ini membuat angka LCS bisa ditafsirkan.</p></div>
+      <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
+    </div>
+    <div class="bars" id="baseline-bars"></div>
+    <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Cari nama atau ID…" aria-label="Cari pemain">
+      <label class="check"><input type="checkbox" id="only-lcs"> Hanya pemain yang termasuk LCS</label>
+      <span style="flex:1"></span>
+      <a class="btn btn-secondary btn-sm" id="to-analysis" href="/analysis">Buka Analisis LCS →</a>
+      <button class="btn btn-secondary btn-sm" id="export">Export CSV</button>
+    </div>
+    <div class="grid grid-2">
+      <div>
+        <div class="seq-label"><h2><span class="badge badge-overall">Ranking Overall</span></h2><span class="muted small">Overall ↓, ID ↑</span></div>
+        <div class="table-wrap tall">
+          <table class="table">
+            <thead><tr><th class="r">#</th><th class="r">ID</th><th>Nama</th><th class="r">OVR</th><th class="r">POT</th><th></th></tr></thead>
+            <tbody id="tb-overall"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="seq-label"><h2><span class="badge badge-potential">Ranking Potential</span></h2><span class="muted small">Potential ↓, ID ↑</span></div>
+        <div class="table-wrap tall">
+          <table class="table">
+            <thead><tr><th class="r">#</th><th class="r">ID</th><th>Nama</th><th class="r">POT</th><th class="r">OVR</th><th></th></tr></thead>
+            <tbody id="tb-potential"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="pager" id="pager"></div>
+    <p class="muted small" style="margin-bottom:0">Garis ungu di kiri baris dan label <span class="badge badge-lcs">LCS</span> menandai pemain yang termasuk salah satu LCS (hasil iteratif).</p>
+  </section>
+</div>
+{{end}}
+
+{{define "scripts"}}<script src="/static/js/ranking.js"></script>{{end}}

@@ -1,0 +1,47 @@
+{{define "content"}}
+<section class="page-header">
+  <h1>DP Visualization</h1>
+  <p>Tabel <code>DP[i][j]</code> untuk populasi kecil (maks. {{.Limits.MaxDP}} pemain). Baris = ranking Overall (X), kolom = ranking Potential (Y).
+    Untuk input besar, matriks tidak dirender ke browser.</p>
+</section>
+
+{{template "population-form" (dict "DefaultSize" 8 "Max" .Limits.MaxDP "Button" "Tampilkan Tabel DP")}}
+
+<div id="results" class="hidden">
+  <section class="card mt-lg">
+    <div class="card-header">
+      <div>
+        <h2 id="dp-title">Tabel DP</h2>
+        <p id="dp-sub"></p>
+      </div>
+      <div class="toolbar" style="margin:0">
+        <label class="check"><input type="radio" name="view" value="table" checked> Tabel iteratif</label>
+        <label class="check"><input type="radio" name="view" value="memo"> Memo rekursif</label>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch sw-path"></i> Jalur backtracking (rekonstruksi)</span>
+      <span><b style="color:var(--color-text)">Tebal</b> = X[i-1] = Y[j-1] (ID cocok)</span>
+      <span id="legend-memo" class="hidden"><i class="swatch sw-uncomputed"></i> Tidak pernah dihitung oleh rekursif (−1)</span>
+    </div>
+    <div class="dp-wrap"><table class="dp" id="dp-table"></table></div>
+    <p class="muted small" id="dp-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-lcs">
+      <h3>LCS hasil rekonstruksi</h3>
+      <div class="seq" id="dp-lcs"></div>
+    </div>
+    <div class="card">
+      <h3>Relasi DP</h3>
+      <pre class="mono small" style="margin:0;white-space:pre-wrap">DP[i][0] = DP[0][j] = 0
+DP[i][j] = 1 + DP[i-1][j-1]             jika X[i-1] = Y[j-1]
+DP[i][j] = max(DP[i-1][j], DP[i][j-1])  jika berbeda
+Tie-breaking rekonstruksi: atas = kiri → pilih atas</pre>
+    </div>
+  </section>
+</div>
+{{end}}
+
+{{define "scripts"}}<script src="/static/js/dp.js"></script>{{end}}
