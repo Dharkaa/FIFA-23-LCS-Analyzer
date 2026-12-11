@@ -8,6 +8,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"fifa23-lcs-analyzer/internal/data"
@@ -22,6 +23,11 @@ func main() {
 	maxBench := flag.Int("max-benchmark", 3000, "batas ukuran input per titik benchmark via website")
 	maxDP := flag.Int("max-dp", 15, "batas ukuran populasi untuk visualisasi tabel DP")
 	flag.Parse()
+
+	// Platform hosting (Render, Railway, Fly.io, dll.) memberi port lewat env PORT.
+	if port := os.Getenv("PORT"); port != "" && *addr == ":8080" {
+		*addr = ":" + port
+	}
 
 	limits := handler.Limits{
 		MaxPopulation:  *maxPop,
