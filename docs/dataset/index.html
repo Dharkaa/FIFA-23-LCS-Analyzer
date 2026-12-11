@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dataset Overview · FIFA 23 LCS Analyzer</title>
+  <link rel="stylesheet" href="../static/css/style.css?v=2">
+</head>
+<body data-page="dataset"
+      data-max-population="3000"
+      data-max-dp="15"
+      data-max-benchmark="2000"
+      data-max-repetitions="20"
+      data-player-count="17660">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="../" class="">Dashboard</a>
+        <a href="../dataset/" class="active">Dataset</a>
+        <a href="../ranking/" class="">Ranking</a>
+        <a href="../analysis/" class="">Analisis LCS</a>
+        <a href="../dp/" class="">Tabel DP</a>
+        <a href="../performance/" class="">Performa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    
+<section class="page-header">
+  <h1>Dataset Overview</h1>
+  <p>Ringkasan hasil loader saat server dijalankan. Semua angka dihitung langsung dari file CSV, bukan hardcode.</p>
+</section>
+
+
+<section class="grid grid-4">
+  <div class="card stat"><div class="stat-label">Baris dibaca</div><div class="stat-value">17.660</div></div>
+  <div class="card stat"><div class="stat-label">Pemain valid</div><div class="stat-value">17.660</div></div>
+  <div class="card stat"><div class="stat-label">ID unik</div><div class="stat-value">17.660</div></div>
+  <div class="card stat"><div class="stat-label">Baris ditolak</div><div class="stat-value" >0</div></div>
+</section>
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Sumber & file</h2>
+    <dl class="kv mt">
+      <dt>Dataset</dt><dd>FIFA Player Stats Database (Kaggle · bryanb)</dd>
+      <dt>Edisi</dt><dd>FIFA 23 saja</dd>
+      <dt>File</dt><dd><code>FIFA23_official_data.csv</code></dd>
+      <dt>Lokasi</dt><dd><code>dataset/raw/FIFA23_official_data.csv</code></dd>
+      <dt>Tautan</dt><dd><a href="https://www.kaggle.com/datasets/bryanb/fifa-player-stats-database/data?select=FIFA23_official_data.csv" target="_blank" rel="noopener">Halaman Kaggle</a></dd>
+      <dt>Jumlah kolom</dt><dd>29</dd>
+      <dt>BOM UTF-8</dt><dd>Tidak ada</dd>
+      <dt>Status</dt><dd><span class="badge badge-success">✓ Valid</span></dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Kolom yang digunakan</h2>
+    <div class="table-wrap mt">
+      <table class="table">
+        <thead><tr><th>Kolom</th><th>Peran</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>ID</code></td><td>Kunci unik & elemen sequence</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Name</code></td><td>Label tampilan</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Overall</code></td><td>Dasar ranking pertama</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          <tr><td><code>Potential</code></td><td>Dasar ranking kedua</td><td><span class="badge badge-success">wajib ✓</span></td></tr>
+          
+          <tr><td><code>Club</code></td><td>Metadata / filter opsional</td><td><span class="badge badge-neutral">opsional ✓</span></td></tr>
+          
+          <tr><td><code>Position</code></td><td>Metadata / filter opsional</td><td><span class="badge badge-neutral">opsional ✓</span></td></tr>
+          
+          <tr><td><code>Age</code></td><td>Metadata / filter opsional</td><td><span class="badge badge-neutral">opsional ✓</span></td></tr>
+          
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Kolom <code>Position</code> pada file berbentuk <code>&lt;span class="pos pos28"&gt;SUB</code>; loader mengambil teks setelah tanda <code>&gt;</code> terakhir. Nilai <code>nan</code> dianggap kosong.</p>
+  </div>
+</section>
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Rentang rating</h2>
+    <dl class="kv mt">
+      <dt>Overall</dt><dd><span class="badge badge-overall">43 – 91</span></dd>
+      <dt>Potential</dt><dd><span class="badge badge-potential">42 – 95</span></dd>
+      <dt>Rentang valid</dt><dd>1 – 99 (di luar rentang → baris ditolak)</dd>
+      <dt>ID duplikat</dt><dd>Tidak ditemukan</dd>
+      <dt>Peringatan</dt><dd>0 baris</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Semua kolom pada header</h2>
+    <div class="seq mt"><span class="chip">ID</span><span class="chip">Name</span><span class="chip">Age</span><span class="chip">Photo</span><span class="chip">Nationality</span><span class="chip">Flag</span><span class="chip">Overall</span><span class="chip">Potential</span><span class="chip">Club</span><span class="chip">Club Logo</span><span class="chip">Value</span><span class="chip">Wage</span><span class="chip">Special</span><span class="chip">Preferred Foot</span><span class="chip">International Reputation</span><span class="chip">Weak Foot</span><span class="chip">Skill Moves</span><span class="chip">Work Rate</span><span class="chip">Body Type</span><span class="chip">Real Face</span><span class="chip">Position</span><span class="chip">Joined</span><span class="chip">Loaned From</span><span class="chip">Contract Valid Until</span><span class="chip">Height</span><span class="chip">Weight</span><span class="chip">Release Clause</span><span class="chip">Kit Number</span><span class="chip">Best Overall Rating</span></div>
+  </div>
+</section>
+
+<section class="card mt-lg">
+  <div class="card-header">
+    <div><h2>Baris tidak valid</h2><p>Baris yang ditolak dilaporkan lengkap dengan nomor baris dan alasan — tidak ada yang dihapus diam-diam.</p></div>
+  </div>
+  
+  <div class="alert alert-success">Tidak ada baris yang ditolak. Semua 17.660 baris memenuhi validasi kolom inti.</div>
+  
+  
+</section>
+
+
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Dataset: <a href="https://www.kaggle.com/datasets/bryanb/fifa-player-stats-database/data?select=FIFA23_official_data.csv" target="_blank" rel="noopener">FIFA Player Stats Database – Kaggle (bryanb)</a>, file <code>FIFA23_official_data.csv</code>.
+      Metode: Same Population Ranking Comparison dengan LCS iteratif &amp; rekursif.
+    </div>
+  </footer>
+
+  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
+  <script src="../static/js/app.js"></script>
+  
+</body>
+</html>

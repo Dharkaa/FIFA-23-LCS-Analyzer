@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LCS Analysis · FIFA 23 LCS Analyzer</title>
+  <link rel="stylesheet" href="../static/css/style.css?v=2">
+</head>
+<body data-page="analysis"
+      data-max-population="3000"
+      data-max-dp="15"
+      data-max-benchmark="2000"
+      data-max-repetitions="20"
+      data-player-count="17660">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="../" class="">Dashboard</a>
+        <a href="../dataset/" class="">Dataset</a>
+        <a href="../ranking/" class="">Ranking</a>
+        <a href="../analysis/" class="active">Analisis LCS</a>
+        <a href="../dp/" class="">Tabel DP</a>
+        <a href="../performance/" class="">Performa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    
+<section class="page-header">
+  <h1>LCS Analysis</h1>
+  <p>Sequence Player ID dari kedua ranking, hasil LCS iteratif dan rekursif, serta validasinya. ID berwarna ungu termasuk dalam LCS.</p>
+</section>
+
+
+<form class="card population-form" id="population-form" novalidate>
+  <div class="card-header">
+    <div>
+      <h2>Populasi analisis</h2>
+      <p>Satu populasi yang sama dipakai untuk ranking Overall dan Potential. Filter dan sampel tidak memakai nilai Overall/Potential.</p>
+    </div>
+  </div>
+  <div class="form-grid">
+    <div class="field">
+      <label for="f-mode">Mode populasi</label>
+      <select id="f-mode" name="mode">
+        <option value="sample">Sampel deterministik</option>
+        <option value="all_valid">Seluruh pemain valid (setelah filter)</option>
+      </select>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-size">Ukuran sampel (N)</label>
+      <input id="f-size" name="sample_size" type="number" min="1" step="1" value="500">
+      <div class="hint">Maks. 3000 pemain</div>
+    </div>
+    <div class="field" data-sample-only>
+      <label for="f-seed">Seed</label>
+      <input id="f-seed" name="seed" type="number" step="1" value="42">
+    </div>
+    <div class="field">
+      <label for="f-position">Posisi</label>
+      <select id="f-position" name="position"><option value="">Semua posisi</option></select>
+    </div>
+    <div class="field">
+      <label for="f-club">Klub</label>
+      <input id="f-club" name="club" list="club-list" placeholder="Semua klub" autocomplete="off">
+      <datalist id="club-list"></datalist>
+    </div>
+    <div class="field">
+      <label for="f-age-min">Usia min</label>
+      <input id="f-age-min" name="age_min" type="number" min="1" step="1" placeholder="—">
+    </div>
+    <div class="field">
+      <label for="f-age-max">Usia maks</label>
+      <input id="f-age-max" name="age_max" type="number" min="1" step="1" placeholder="—">
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" id="submit-btn">Jalankan LCS</button>
+    <span class="muted small" id="form-note"></span>
+  </div>
+  <div class="alert alert-error mt hidden" id="form-error" role="alert"></div>
+</form>
+
+
+<div id="results" class="hidden">
+  <section class="grid grid-3 mt-lg">
+    <div class="card card-accent-lcs">
+      <div class="stat-label">LCS Similarity</div>
+      <div class="stat-value" id="sim">–</div>
+      <div class="meter" aria-hidden="true"><span id="sim-bar" style="width:0"></span></div>
+      <div class="stat-sub" id="sim-text"></div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Panjang</div>
+      <dl class="kv mt">
+        <dt>Sequence Overall (n)</dt><dd class="num" id="len-x">–</dd>
+        <dt>Sequence Potential (m)</dt><dd class="num" id="len-y">–</dd>
+        <dt>LCS iteratif</dt><dd class="num" id="len-it">–</dd>
+        <dt>LCS rekursif</dt><dd class="num" id="len-rec">–</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <div class="stat-label">Waktu eksekusi (satu kali jalan)</div>
+      <dl class="kv mt">
+        <dt><span class="badge badge-overall">Iteratif</span></dt><dd class="num" id="t-it">–</dd>
+        <dt><span class="badge" style="background:#FEF3C7;color:#92400E">Rekursif + memo</span></dt><dd class="num" id="t-rec">–</dd>
+      </dl>
+      <p class="muted small" style="margin-bottom:0">Untuk perbandingan yang layak dilaporkan, gunakan halaman Performa (median beberapa pengulangan).</p>
+    </div>
+  </section>
+
+  <section class="card mt card-accent-lcs" id="baseline-card">
+    <div class="card-header">
+      <div><h2>Pembanding: urutan acak</h2><p>Berapa panjang LCS yang muncul secara kebetulan untuk populasi berukuran sama? Patokan ini membuat angka LCS bisa ditafsirkan.</p></div>
+      <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
+    </div>
+    <div class="bars" id="baseline-bars"></div>
+    <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header"><h2>Validasi hasil</h2><span id="valid-badge"></span></div>
+    <ul class="checklist" id="checklist"></ul>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-overall">
+      <div class="seq-label"><h3>Sequence X — ranking Overall</h3><span class="muted small" id="x-info"></span></div>
+      <div class="seq" id="seq-x"></div>
+    </div>
+    <div class="card card-accent-potential">
+      <div class="seq-label"><h3>Sequence Y — ranking Potential</h3><span class="muted small" id="y-info"></span></div>
+      <div class="seq" id="seq-y"></div>
+    </div>
+  </section>
+
+  <section class="grid grid-2 mt">
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Iteratif (Bottom-Up DP)</h3><span class="badge badge-lcs" id="it-len"></span></div>
+      <div class="seq" id="seq-it"></div>
+    </div>
+    <div class="card card-accent-lcs">
+      <div class="seq-label"><h3>LCS — Rekursif (Top-Down + Memoization)</h3><span class="badge badge-lcs" id="rec-len"></span></div>
+      <div class="seq" id="seq-rec"></div>
+    </div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header">
+      <div><h2>Pemain dalam LCS</h2><p>Diurutkan sesuai urutan dalam LCS. Peringkatnya naik secara konsisten di kedua ranking.</p></div>
+      <button class="btn btn-secondary btn-sm" id="export">Export CSV</button>
+    </div>
+    <div class="table-wrap tall">
+      <table class="table">
+        <thead><tr><th class="r">Urutan LCS</th><th class="r">ID</th><th>Nama</th><th>Klub</th><th>Posisi</th><th class="r">Usia</th><th class="r">OVR</th><th class="r">Rank OVR</th><th class="r">POT</th><th class="r">Rank POT</th></tr></thead>
+        <tbody id="tb-lcs"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Dataset: <a href="https://www.kaggle.com/datasets/bryanb/fifa-player-stats-database/data?select=FIFA23_official_data.csv" target="_blank" rel="noopener">FIFA Player Stats Database – Kaggle (bryanb)</a>, file <code>FIFA23_official_data.csv</code>.
+      Metode: Same Population Ranking Comparison dengan LCS iteratif &amp; rekursif.
+    </div>
+  </footer>
+
+  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
+  <script src="../static/js/app.js"></script>
+  <script src="../static/js/analysis.js"></script>
+</body>
+</html>

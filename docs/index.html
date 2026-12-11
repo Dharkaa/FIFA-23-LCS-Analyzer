@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · FIFA 23 LCS Analyzer</title>
+  <link rel="stylesheet" href="./static/css/style.css?v=2">
+</head>
+<body data-page="index"
+      data-max-population="3000"
+      data-max-dp="15"
+      data-max-benchmark="2000"
+      data-max-repetitions="20"
+      data-player-count="17660">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./"><span class="brand-mark">LCS</span> FIFA 23 LCS Analyzer</a>
+      <nav class="nav" aria-label="Navigasi utama">
+        <a href="./" class="active">Dashboard</a>
+        <a href="./dataset/" class="">Dataset</a>
+        <a href="./ranking/" class="">Ranking</a>
+        <a href="./analysis/" class="">Analisis LCS</a>
+        <a href="./dp/" class="">Tabel DP</a>
+        <a href="./performance/" class="">Performa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    
+<section class="page-header">
+  <div class="eyebrow">Tugas Besar · Analisis Algoritma</div>
+  <h1>FIFA 23 LCS Analyzer</h1>
+  <p>Membandingkan urutan peringkat pemain berdasarkan <span class="badge badge-overall">Overall</span> dan
+    <span class="badge badge-potential">Potential</span> menggunakan <strong>Longest Common Subsequence</strong>,
+    dengan dua implementasi: iteratif (bottom-up DP) dan rekursif (top-down DP + memoization).</p>
+</section>
+
+
+<section class="grid grid-4">
+  <div class="card stat">
+    <div class="stat-label">Pemain valid</div>
+    <div class="stat-value">17.660</div>
+    <div class="stat-sub">dari 17.660 baris dibaca</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Status validasi</div>
+    <div class="stat-value" style="font-size:20px;margin-top:8px">
+      <span class="badge badge-success">✓ Valid</span>
+    </div>
+    <div class="stat-sub">0 baris ditolak</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Rentang Overall</div>
+    <div class="stat-value" style="color:var(--color-overall)">43–91</div>
+    <div class="stat-sub">kolom <code>Overall</code></div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Rentang Potential</div>
+    <div class="stat-value" style="color:var(--color-potential)">42–95</div>
+    <div class="stat-sub">kolom <code>Potential</code></div>
+  </div>
+</section>
+
+
+<section class="grid grid-2 mt-lg">
+  <div class="card">
+    <h2>Cara kerja</h2>
+    <ol class="steps mt">
+      <li><div>Muat dan validasi <code>FIFA23_official_data.csv</code>, lalu bentuk <strong>satu populasi</strong> (semua pemain, filter, atau sampel ber-seed).</div></li>
+      <li><div>Salin populasi dua kali: urutkan berdasarkan Overall ↓ dan Potential ↓. Nilai sama diurutkan dengan Player ID ↑.</div></li>
+      <li><div>Bentuk dua sequence Player ID, lalu jalankan LCS iteratif dan rekursif pada pasangan sequence yang identik.</div></li>
+      <li><div>Validasi: panjang kedua hasil sama dan sequence LCS adalah subsequence dari kedua ranking.</div></li>
+    </ol>
+  </div>
+  <div class="card card-accent-lcs">
+    <h2>Analisis terakhir</h2>
+    <div id="last-run" class="mt">
+      <p class="muted">Belum ada analisis di browser ini. Mulai dari halaman Ranking Comparison.</p>
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="./ranking/">Ranking Comparison</a>
+      <a class="btn btn-secondary" href="./analysis/">Analisis LCS</a>
+      <a class="btn btn-secondary" href="./performance/">Performance Analysis</a>
+    </div>
+  </div>
+</section>
+
+<section class="card mt-lg">
+  <h2>Apa yang diukur LCS di sini?</h2>
+  <p class="muted" style="margin-bottom:0">LCS mencari subsequence terpanjang berisi Player ID yang urutan relatifnya sama pada ranking Overall dan ranking Potential.
+    Angka <em>LCS Similarity = panjang LCS / ukuran populasi × 100%</em> adalah proporsi tersebut — <strong>bukan</strong> korelasi statistik,
+    <strong>bukan</strong> persentase pemain dengan peringkat identik, dan <strong>bukan</strong> ukuran kualitas pemain.</p>
+</section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Dataset: <a href="https://www.kaggle.com/datasets/bryanb/fifa-player-stats-database/data?select=FIFA23_official_data.csv" target="_blank" rel="noopener">FIFA Player Stats Database – Kaggle (bryanb)</a>, file <code>FIFA23_official_data.csv</code>.
+      Metode: Same Population Ranking Comparison dengan LCS iteratif &amp; rekursif.
+    </div>
+  </footer>
+
+  <script>window.LCS_STATIC={base:"./",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
+  <script src="./static/js/app.js"></script>
+  
+<script>
+  (function () {
+    var last = App.store.get("lastRun");
+    if (!last) return;
+    var el = document.getElementById("last-run");
+    el.innerHTML =
+      '<dl class="kv">' +
+      "<dt>Populasi</dt><dd>" + App.esc(last.criteria) + "</dd>" +
+      "<dt>Ukuran</dt><dd>" + App.fmtInt(last.size) + " pemain</dd>" +
+      "<dt>Panjang LCS</dt><dd>" + App.fmtInt(last.lcs) + "</dd>" +
+      "<dt>LCS Similarity</dt><dd>" + App.fmtPct(last.similarity) + "</dd>" +
+      "<dt>Waktu</dt><dd>" + App.esc(new Date(last.at).toLocaleString("id-ID")) + "</dd>" +
+      "</dl>";
+  })();
+</script>
+
+</body>
+</html>
