@@ -1,0 +1,7 @@
+/server
+/fifa23-lcs-analyzer
+*.exe
+*.test
+*.out
+dataset/processed/*
+!dataset/processed/.gitkeep

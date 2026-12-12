@@ -62,7 +62,10 @@ body {
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
 }
+body > main { flex: 1 0 auto; width: 100%; }
+body > .footer { flex-shrink: 0; }
 
 a { color: var(--color-link); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -175,6 +178,96 @@ input, select {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 input:focus, select:focus { outline: none; border-color: var(--color-ink); box-shadow: 0 0 0 3px rgba(14, 14, 16, 0.1); }
+/* Dropdown: panah kustom dengan jarak yang konsisten dari tepi kanan */
+select {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  padding-right: 40px; line-height: 1.4; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='%237A7A85' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 12px;
+}
+select::-ms-expand { display: none; }
+/* Input dengan datalist (mis. Klub) memakai panah yang sama dengan select */
+input[list] {
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='%237A7A85' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 12px;
+}
+input[list]::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
+
+/* ---------- Dropdown kustom (static/js/dropdown.js) ---------- */
+:root {
+  --dd-visible: 5;        /* jumlah item yang terlihat sebelum scroll; ganti ke 10 bila perlu */
+  --dd-item-h: 38px;      /* tinggi satu item */
+  --dd-gap: 6px;          /* jarak panel dari tombol */
+}
+.dd { position: relative; width: 100%; }
+.dd-native {
+  position: absolute !important; width: 1px !important; height: 1px !important; min-height: 0 !important;
+  padding: 0 !important; margin: -1px; border: 0 !important; overflow: hidden; clip: rect(0 0 0 0);
+  opacity: 0; pointer-events: none;
+}
+.dd-trigger {
+  width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px;
+  font: inherit; font-size: 14px; line-height: 1.4; color: var(--color-text); text-align: left;
+  padding: 9px 14px; cursor: pointer;
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-input);
+  box-shadow: 0 1px 2px rgba(20, 20, 40, 0.04);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.dd-trigger:focus-visible, .dd.is-open .dd-trigger,
+.dd-combo.is-open .dd-input { outline: none; border-color: var(--color-ink); box-shadow: 0 0 0 3px rgba(14, 14, 16, 0.1); }
+.dd-trigger:disabled { cursor: not-allowed; opacity: 0.55; }
+.dd-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-chevron {
+  flex: none; width: 12px; height: 12px; background-color: var(--color-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 0.18s;
+}
+.dd.is-open .dd-chevron { transform: rotate(180deg); background-color: var(--color-ink); }
+
+/* Combobox (Klub): input bisa diketik + tombol panah */
+.dd-combo .dd-input { padding-right: 40px; background-image: none; }
+.dd-toggle {
+  position: absolute; top: 0; right: 0; height: 40px; width: 40px;
+  display: grid; place-items: center; background: none; border: 0; cursor: pointer; padding: 0;
+}
+.dd-combo.is-disabled .dd-toggle { cursor: not-allowed; opacity: 0.55; }
+
+/* Panel daftar: muncul sedikit di bawah tombol, maksimal --dd-visible item lalu scroll */
+.dd-panel {
+  position: absolute; left: 0; right: 0; top: calc(100% + var(--dd-gap)); z-index: 50;
+  max-height: calc(var(--dd-visible) * var(--dd-item-h) + 12px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px;
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-border); border-radius: 16px;
+  box-shadow: 0 2px 4px rgba(20, 20, 40, 0.04), 0 16px 40px rgba(40, 40, 90, 0.14);
+  opacity: 0; visibility: hidden; transform: translateY(-4px);
+  transition: opacity 0.14s, transform 0.14s, visibility 0s linear 0.14s;
+  scrollbar-width: thin; scrollbar-color: rgba(20, 20, 30, 0.2) transparent;
+}
+.dd.is-open .dd-panel { opacity: 1; visibility: visible; transform: none; transition: opacity 0.14s, transform 0.14s; }
+.dd-panel::-webkit-scrollbar { width: 8px; }
+.dd-panel::-webkit-scrollbar-thumb { background: rgba(20, 20, 30, 0.18); border-radius: 999px; border: 2px solid #fff; }
+.dd-option {
+  display: block; height: var(--dd-item-h); line-height: var(--dd-item-h); padding: 0 12px;
+  font-size: 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--color-text);
+}
+.dd-option.is-active { background: #F2F1F7; }
+.dd-option.is-selected { background: var(--color-ink); color: #fff; font-weight: 600; }
+.dd-option.is-selected.is-active { background: #26262B; }
+.dd-option.is-disabled { color: var(--color-muted); cursor: not-allowed; }
+.dd-empty { height: var(--dd-item-h); display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--color-muted); }
+@media (prefers-reduced-motion: reduce) { .dd-panel, .dd-chevron { transition: none; } }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; margin: 0; accent-color: var(--color-ink); box-shadow: none; }
 .form-actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
 
@@ -297,7 +390,11 @@ table.dp { border-collapse: collapse; font-variant-numeric: tabular-nums; font-s
 .empty { text-align: center; padding: 40px 16px; color: var(--color-muted); }
 
 .footer { border-top: 1px solid rgba(255, 255, 255, 0.7); color: var(--color-muted); font-size: 13px; background: rgba(255, 255, 255, 0.3); }
-.footer .container { padding-top: 18px; padding-bottom: 24px; }
+.footer .container { padding-top: 20px; padding-bottom: 24px; }
+.footer-info { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 0; }
+.footer-info > div { display: flex; flex-direction: column; gap: 2px; }
+.footer-info dt { font-size: 12px; color: var(--color-muted); }
+.footer-info dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--color-text); }
 
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .btn, .nav a { transition: none; } }
 
@@ -310,3 +407,10 @@ table.dp { border-collapse: collapse; font-variant-numeric: tabular-nums; font-s
 .bar-fill.rand { background: #A8A8B3; }
 .bar-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 @media (max-width: 680px) { .bar-row { grid-template-columns: 1fr auto; } .bar-track { grid-column: 1 / -1; order: 3; } }
+
+/* ---------- Utilitas jarak (di akhir agar tidak tertimpa margin komponen) ---------- */
+.mt { margin-top: 16px !important; }
+.mt-lg { margin-top: 28px !important; }
+.card > h2 + .kv, .card > h2 + .steps, .card > h2 + .seq, .card > h2 + .table-wrap { margin-top: 16px; }
+.card > .table-wrap + p, .card > .dp-wrap + p { margin-top: 12px; }
+.card > p:last-child { margin-bottom: 0; }
