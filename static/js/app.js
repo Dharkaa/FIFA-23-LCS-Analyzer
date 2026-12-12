@@ -35,13 +35,39 @@
     return nf2.format(b / 1048576) + " MB";
   }
 
+  // Versi statis (GitHub Pages): API dijalankan oleh WebAssembly di Web Worker.
+  var worker = null, pending = {}, nextId = 1;
+  function workerApi(url, payload) {
+    var cfg = window.LCS_STATIC;
+    if (!worker) {
+      worker = new Worker(cfg.base + "static/js/wasm-worker.js?limits=" + encodeURIComponent(JSON.stringify(cfg.limits)));
+      worker.onmessage = function (e) {
+        var cb = pending[e.data.id];
+        delete pending[e.data.id];
+        if (cb) cb(e.data);
+      };
+    }
+    return new Promise(function (resolve) {
+      var id = nextId++;
+      pending[id] = function (r) {
+        resolve({ ok: r.status >= 200 && r.status < 300, status: r.status, json: function () { return Promise.resolve(JSON.parse(r.body)); } });
+      };
+      worker.postMessage({
+        id: id,
+        method: payload === undefined ? "GET" : "POST",
+        url: url,
+        body: payload === undefined ? "" : JSON.stringify(payload)
+      });
+    });
+  }
+
   async function api(url, payload) {
     var opts = payload === undefined ? {} : {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     };
-    var res = await fetch(url, opts);
+    var res = window.LCS_STATIC ? await workerApi(url, payload) : await fetch(url, opts);
     var data;
     try { data = await res.json(); } catch (e) { data = null; }
     if (!res.ok) {

@@ -49,6 +49,10 @@ func New(ds *data.Dataset, loadErr error, limits Limits, webDir string) (*Server
 		staticDir: filepath.Join(webDir, "static"),
 		busy:      make(chan struct{}, 1),
 	}
+	if webDir == "" {
+		// Mode API saja (mis. build WebAssembly untuk GitHub Pages): tanpa template HTML.
+		return s, nil
+	}
 	tplDir := filepath.Join(webDir, "templates")
 	funcs := template.FuncMap{"fmtInt": fmtInt, "dict": dict}
 	for _, page := range []string{"index", "dataset", "ranking", "analysis", "dp", "performance"} {

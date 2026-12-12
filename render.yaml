@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: fifa23-lcs-analyzer
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
