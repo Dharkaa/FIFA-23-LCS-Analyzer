@@ -145,7 +145,9 @@
       if (!(f.positions || []).length) sel.disabled = true;
       sel.value = cur || this.pendingPosition || "";
       var dl = this.form.querySelector("#club-list");
-      dl.innerHTML = (f.clubs || []).map(function (c) { return '<option value="' + esc(c.value) + '">'; }).join("");
+      // Opsi pertama "Semua klub" bernilai kosong (= tanpa filter), sama seperti "Semua posisi".
+      dl.innerHTML = '<option value="" label="Semua klub">' +
+        (f.clubs || []).map(function (c) { return '<option value="' + esc(c.value) + '">'; }).join("");
       if (!(f.clubs || []).length) this.form.elements.club.disabled = true;
       if (f.age) {
         this.form.elements.age_min.placeholder = f.age.min;
