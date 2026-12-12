@@ -2,8 +2,13 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var COLORS = { iterative: "#2563EB", recursive: "#F59E0B" };
-  var charts = {};
+  // Warna seri diambil dari CSS (--color-iterative / --color-recursive) agar satu sumber dengan tema.
+  var css = getComputedStyle(document.documentElement);
+  function cssVar(name, fallback) { return (css.getPropertyValue(name) || "").trim() || fallback; }
+  var COLORS = { iterative: cssVar("--color-iterative", "#5B4BC4"), recursive: cssVar("--color-recursive", "#D1567F") };
+  var INK = cssVar("--color-text", "#141416"), MUTED = "#6B6B78", GRID = "#ECEBF3";
+  var FONT = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+  var chart = null, metric = "time", hidden = [false, false];
   var last = null;
 
   var saved = App.store.get("benchConfig");
@@ -44,8 +49,9 @@
     App.setBusy($("bench-btn"), true, "Mengukur…");
     try {
       last = await App.api("/api/benchmark", cfg);
-      render(last);
+      // Tampilkan dulu, baru gambar: grafik langsung dibuat dengan ukuran yang benar.
       $("results").classList.remove("hidden");
+      render(last);
       $("bench-note").textContent = "Selesai dalam " + App.fmtInt(last.total_ms) + " ms.";
     } catch (e) {
       showError(e.message);
@@ -54,45 +60,218 @@
     }
   });
 
-  function lineChart(id, labels, it, rec, unit) {
-    if (charts[id]) charts[id].destroy();
-    // Garis rekursif putus-putus + marker segitiga: identitas tidak bergantung pada warna saja,
-    // dan kedua garis tetap terlihat ketika nilainya sama (mis. grafik memori).
-    var ds = function (label, data, color, shape, dash, order) {
+  /* ---------- Grafik: satu kanvas, tiga metrik (tab), legenda bisa diklik ---------- */
+  var nfTip = function (v) {
+    var d = v < 1 ? 3 : 2;
+    return new Intl.NumberFormat("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  };
+  var nf1 = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  // Nilai 0 ns berarti durasi di bawah resolusi timer: tidak digambar (null), bukan dianggap 0.
+  var METRICS = {
+    time: {
+      title: "Waktu eksekusi (median)", unit: "ms",
+      sub: "milidetik terhadap ukuran input n (= m), makin rendah makin baik",
+      it: function (x) { return x.iterative_ns > 0 ? x.iterative_ns / 1e6 : null; },
+      rec: function (x) { return x.recursive_memo_ns > 0 ? x.recursive_memo_ns / 1e6 : null; }
+    },
+    cell: {
+      title: "Waktu per sel DP", unit: "ns / sel",
+      sub: "nanodetik per sel = waktu ÷ (n × m). Garis yang datar berarti waktu tumbuh sesuai O(n × m)",
+      it: function (x) { return x.iterative_ns > 0 ? perCell(x.iterative_ns, x) : null; },
+      rec: function (x) { return x.recursive_memo_ns > 0 ? perCell(x.recursive_memo_ns, x) : null; }
+    },
+    mem: {
+      title: "Memori per eksekusi", unit: "MB",
+      sub: "megabyte di heap (tabel DP/memo int32 + hasil). Stack rekursi tidak termasuk",
+      it: function (x) { return x.iterative_alloc_bytes / 1048576; },
+      rec: function (x) { return x.recursive_memo_alloc_bytes / 1048576; }
+    }
+  };
+
+  function hexToRgba(hex, a) {
+    var h = hex.replace("#", "");
+    if (h.length === 3) h = h.replace(/./g, "$&$&");
+    var n = parseInt(h, 16);
+    return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  function areaFill(color) {
+    return function (ctx) {
+      var area = ctx.chart.chartArea;
+      if (!area) return hexToRgba(color, 0);
+      var g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+      g.addColorStop(0, hexToRgba(color, 0.22));
+      g.addColorStop(1, hexToRgba(color, 0));
+      return g;
+    };
+  }
+  function nearlyEqual(a, b) { return a != null && b != null && Math.abs(a - b) <= 0.01 * Math.max(Math.abs(a), Math.abs(b), 1e-12); }
+
+  // Garis vertikal putus-putus di posisi n yang sedang disorot.
+  var crosshair = {
+    id: "crosshair",
+    afterDatasetsDraw: function (c) {
+      var act = c.getActiveElements();
+      if (!act.length) return;
+      var x = act[0].element.x, a = c.chartArea, g = c.ctx;
+      g.save();
+      g.strokeStyle = "rgba(20,20,22,0.25)"; g.lineWidth = 1; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
+      g.restore();
+    }
+  };
+
+  // Nama seri ditulis langsung di ujung garis (teks memakai warna teks, bukan warna seri).
+  var endLabels = {
+    id: "endLabels",
+    afterDatasetsDraw: function (c) {
+      var labels = [];
+      c.data.datasets.forEach(function (ds, i) {
+        if (!c.isDatasetVisible(i)) return;
+        var meta = c.getDatasetMeta(i), k = ds.data.length - 1;
+        while (k >= 0 && ds.data[k].y == null) k--;
+        if (k < 0) return;
+        labels.push({ x: meta.data[k].x, y: meta.data[k].y, v: ds.data[k].y, text: ds.shortLabel });
+      });
+      if (labels.length === 2 && nearlyEqual(labels[0].v, labels[1].v)) labels = [{ x: labels[0].x, y: labels[0].y, text: "Iteratif = Rekursif" }];
+      if (labels.length === 2 && Math.abs(labels[0].y - labels[1].y) < 16) {
+        var top = labels[0].y < labels[1].y ? labels[0] : labels[1];
+        top.y -= 16 - Math.abs(labels[0].y - labels[1].y);
+      }
+      var g = c.ctx;
+      g.save();
+      g.font = "600 12px " + FONT; g.fillStyle = INK; g.textAlign = "right"; g.textBaseline = "bottom";
+      labels.forEach(function (l) { g.fillText(l.text, l.x - 10, Math.max(c.chartArea.top + 12, l.y - 8)); });
+      g.restore();
+    }
+  };
+
+  // Tooltip HTML: nilai kedua seri + rasio rekursif terhadap iteratif.
+  function externalTip(ctx) {
+    var tip = $("chart-tip"), t = ctx.tooltip;
+    if (!last || t.opacity === 0 || !t.dataPoints || !t.dataPoints.length) { tip.classList.add("hidden"); return; }
+    var i = t.dataPoints[0].dataIndex, x = last.measurements[i], def = METRICS[metric];
+    var a = def.it(x), b = def.rec(x);
+    var fmtV = function (v) { return v == null ? "&lt; resolusi timer" : nfTip(v) + " " + def.unit; };
+    var html = '<div class="tip-title">n = ' + App.fmtInt(x.n) + "</div>";
+    if (!hidden[0]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot" style="background:' + COLORS.iterative + '"></i>Iteratif</span><b>' + fmtV(a) + "</b></div>";
+    if (!hidden[1]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot sq" style="background:' + COLORS.recursive + '"></i>Rekursif</span><b>' + fmtV(b) + "</b></div>";
+    var note;
+    if (metric === "mem") note = nearlyEqual(a, b) ? "Alokasi memori sama" : "Rekursif " + nf1.format(b / a) + "× memori iteratif";
+    else if (a == null || b == null) note = "Rasio tidak dihitung (di bawah resolusi timer)";
+    else if (b >= a) note = "Rekursif " + nf1.format(b / a) + "× lebih lambat";
+    else note = "Rekursif " + nf1.format(a / b) + "× lebih cepat";
+    html += '<div class="tip-note">' + note + "</div>";
+    tip.innerHTML = html;
+    tip.classList.remove("hidden");
+    var box = ctx.chart.canvas.parentNode.clientWidth, w = tip.offsetWidth, cx = t.caretX;
+    tip.style.left = (cx + 14 + w > box ? Math.max(0, cx - 14 - w) : cx + 14) + "px";
+  }
+
+  function drawChart() {
+    if (!last) return;
+    var m = last.measurements, def = METRICS[metric];
+    $("chart-title").textContent = def.title;
+    $("chart-sub").textContent = def.sub;
+    $("chart-tip").classList.add("hidden");
+    var ds = function (label, short, f, color, shape, dash, order, i) {
       return {
-        order: order,
-        label: label, data: labels.map(function (n, i) { return { x: n, y: data[i] }; }),
-        borderColor: color, backgroundColor: color, borderDash: dash || [],
-        borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointStyle: shape, tension: 0
+        label: label, shortLabel: short, order: order, hidden: hidden[i],
+        data: m.map(function (x) { return { x: x.n, y: f(x) }; }),
+        borderColor: color, backgroundColor: areaFill(color), fill: "origin", borderDash: dash,
+        borderWidth: 2.5, tension: 0, spanGaps: true,
+        // Segitiga dibuat sedikit lebih besar agar luasnya setara dengan titik bulat.
+        pointStyle: shape, pointRadius: shape === "triangle" ? 6 : 4.5, pointHoverRadius: shape === "triangle" ? 8.5 : 7,
+        pointBackgroundColor: color, pointBorderColor: "#fff", pointBorderWidth: 2, pointHoverBorderWidth: 2
       };
     };
-    charts[id] = new Chart($(id), {
+    if (chart) chart.destroy();
+    // Rekursif (order 0) digambar di atas iteratif agar garis putus-putus tetap terlihat saat berimpit.
+    chart = new Chart($("chart"), {
       type: "line",
       data: {
         datasets: [
-          ds("Iteratif (Bottom-Up)", it, COLORS.iterative, "circle", [], 1),
-          ds("Rekursif + Memoization", rec, COLORS.recursive, "triangle", [6, 4], 0)
+          ds("Iteratif (Bottom-Up)", "Iteratif", def.it, COLORS.iterative, "circle", [], 1, 0),
+          ds("Rekursif + Memoization", "Rekursif", def.rec, COLORS.recursive, "triangle", [7, 5], 0, 1)
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false,
+        animation: { duration: 350 },
         interaction: { mode: "index", intersect: false },
-        // order 0 (rekursif) digambar di atas order 1 (iteratif) agar garis putus-putus tetap terlihat saat berimpit.
-        plugins: {
-          legend: { position: "top", align: "start", labels: { sort: function (a, b) { return a.datasetIndex - b.datasetIndex; }, usePointStyle: true, boxWidth: 8, boxHeight: 8, color: "#111827", font: { family: "Inter, system-ui, sans-serif" } } },
-          tooltip: {
-            callbacks: {
-              title: function (items) { return "n = " + App.fmtInt(items[0].parsed.x); },
-              label: function (c) { return c.dataset.label + ": " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(c.parsed.y) + " " + unit; }
-            }
-          }
-        },
+        layout: { padding: { top: 6, right: 8 } },
+        plugins: { legend: { display: false }, tooltip: { enabled: false, external: externalTip } },
         scales: {
-          x: { type: "linear", beginAtZero: true, title: { display: true, text: "Ukuran input n (= m), skala linear", color: "#64748B" }, grid: { display: false }, ticks: { color: "#64748B" } },
-          y: { beginAtZero: true, title: { display: true, text: unit, color: "#64748B" }, grid: { color: "#EEF2F7" }, ticks: { color: "#64748B" } }
+          x: {
+            type: "linear", beginAtZero: true, grid: { display: false }, border: { color: "#E4E3EC" },
+            title: { display: true, text: "ukuran input n (= m)", color: MUTED, font: { family: FONT, size: 12 } },
+            ticks: { color: MUTED, font: { family: FONT }, callback: function (v) { return App.fmtInt(v); } }
+          },
+          y: {
+            beginAtZero: true, grid: { color: GRID }, border: { display: false },
+            title: { display: true, text: def.unit, color: MUTED, font: { family: FONT, size: 12 } },
+            ticks: { color: MUTED, font: { family: FONT }, callback: function (v) { return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(v); } }
+          }
         }
-      }
+      },
+      plugins: [crosshair, endLabels]
     });
+    var zero = m.some(function (x) { return x.iterative_ns <= 0 || x.recursive_memo_ns <= 0; });
+    $("chart-foot").classList.toggle("hidden", !(zero && metric !== "mem"));
+  }
+
+  document.querySelectorAll(".seg-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      metric = btn.dataset.metric;
+      document.querySelectorAll(".seg-btn").forEach(function (b) { b.setAttribute("aria-selected", String(b === btn)); });
+      drawChart();
+    });
+  });
+  document.querySelectorAll(".legend-pill").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var i = Number(btn.dataset.series);
+      hidden[i] = !hidden[i];
+      btn.setAttribute("aria-pressed", String(!hidden[i]));
+      if (chart) { chart.setDatasetVisibility(i, !hidden[i]); chart.update(); }
+      $("chart-tip").classList.add("hidden");
+    });
+  });
+  $("chart").addEventListener("mouseleave", function () { $("chart-tip").classList.add("hidden"); });
+
+  /* ---------- Kartu ringkasan ---------- */
+  function setKpi(k, label, value, sub) {
+    $(k + "-label").textContent = label; $(k + "-value").textContent = value; $(k + "-sub").textContent = sub;
+  }
+  function kpis(m) {
+    // 1. Rasio kecepatan pada n terbesar yang kedua waktunya terukur.
+    var both = m.filter(function (x) { return x.iterative_ns > 0 && x.recursive_memo_ns > 0; });
+    if (!both.length) {
+      setKpi("k1", "Perbandingan kecepatan", "–", "Semua waktu di bawah resolusi timer; gunakan n lebih besar.");
+    } else {
+      var b = both[both.length - 1], r = b.recursive_memo_ns / b.iterative_ns;
+      setKpi("k1", r >= 1 ? "Iteratif lebih cepat" : "Rekursif lebih cepat", nf1.format(r >= 1 ? r : 1 / r) + "×",
+        "pada n = " + App.fmtInt(b.n) + ": " + App.fmtMs(b.iterative_ns) + " vs " + App.fmtMs(b.recursive_memo_ns));
+    }
+    // 2. Rentang waktu per sel untuk n ≥ 100 (bukti empiris O(n × m)).
+    var big = both.filter(function (x) { return x.n >= 100; });
+    if (big.length < 2) {
+      setKpi("k2", "Waktu per sel iteratif (n ≥ 100)", "–", "Butuh ≥ 2 ukuran n ≥ 100 yang waktunya terukur.");
+    } else {
+      var rng = function (key) {
+        var v = big.map(function (x) { return perCell(x[key], x); });
+        return [Math.min.apply(null, v), Math.max.apply(null, v)];
+      };
+      var it = rng("iterative_ns"), rec = rng("recursive_memo_ns");
+      var span = function (r) { return nf1.format(r[0]) === nf1.format(r[1]) ? nf1.format(r[0]) : nf1.format(r[0]) + "–" + nf1.format(r[1]); };
+      var stable = it[1] / it[0] <= 2 && rec[1] / rec[0] <= 2;
+      setKpi("k2", "Waktu per sel iteratif (n ≥ 100)", span(it) + " ns",
+        "rekursif " + span(rec) + " ns" + (stable ? " · rentang sempit, konsisten dengan O(n × m)" : ""));
+    }
+    // 3. Memori pada n terbesar.
+    var lg = m[m.length - 1];
+    var same = nearlyEqual(lg.iterative_alloc_bytes, lg.recursive_memo_alloc_bytes);
+    setKpi("k3", "Memori per eksekusi", App.fmtBytes(lg.iterative_alloc_bytes),
+      "pada n = " + App.fmtInt(lg.n) + (same ? ", sama untuk kedua implementasi" : " · rekursif " + App.fmtBytes(lg.recursive_memo_alloc_bytes)));
   }
 
   var nfCell = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -121,15 +300,12 @@
   }
 
   function render(d) {
+    // Urutkan menurut n agar garis tidak bolak-balik bila ukuran diketik tidak berurutan.
+    d.measurements.sort(function (a, b) { return a.n - b.n; });
     perCellNote(d.measurements);
     var m = d.measurements;
-    var labels = m.map(function (x) { return x.n; });
-    lineChart("chart-time", labels,
-      m.map(function (x) { return x.iterative_ns / 1e6; }),
-      m.map(function (x) { return x.recursive_memo_ns / 1e6; }), "ms");
-    lineChart("chart-mem", labels,
-      m.map(function (x) { return x.iterative_alloc_bytes / 1048576; }),
-      m.map(function (x) { return x.recursive_memo_alloc_bytes / 1048576; }), "MB");
+    kpis(m);
+    drawChart();
 
     $("bench-sub").textContent = d.pattern_label + " · seed " + d.seed + " · " + d.repetitions + " pengulangan per ukuran · waktu = median";
     $("tb-bench").innerHTML = m.map(function (x) {
@@ -159,10 +335,10 @@
   $("export").addEventListener("click", function () {
     if (!last) return;
     var rows = [["n", "m", "lcs_length", "iterative_median_ns", "recursive_memo_median_ns", "iterative_ns_per_cell", "recursive_ns_per_cell", "iterative_min_ns", "recursive_memo_min_ns",
-      "iterative_alloc_bytes", "recursive_memo_alloc_bytes", "recursive_cells_ratio", "valid"]];
+      "iterative_alloc_bytes", "recursive_memo_alloc_bytes", "recursive_cells_ratio", "iterative_runs_per_sample", "recursive_memo_runs_per_sample", "valid"]];
     last.measurements.forEach(function (x) {
       rows.push([x.n, x.m, x.lcs_length, x.iterative_ns, x.recursive_memo_ns, perCell(x.iterative_ns, x).toFixed(4), perCell(x.recursive_memo_ns, x).toFixed(4), x.iterative_min_ns, x.recursive_memo_min_ns,
-        x.iterative_alloc_bytes, x.recursive_memo_alloc_bytes, x.recursive_cells_ratio.toFixed(4), x.valid]);
+        x.iterative_alloc_bytes, x.recursive_memo_alloc_bytes, x.recursive_cells_ratio.toFixed(4), x.iterative_runs_per_sample || 1, x.recursive_memo_runs_per_sample || 1, x.valid]);
     });
     rows.push([]);
     rows.push(["pattern", last.pattern], ["seed", last.seed], ["repetitions", last.repetitions],

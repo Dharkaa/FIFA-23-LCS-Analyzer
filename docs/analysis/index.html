@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LCS Analysis · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="../static/css/style.css?v=5">
+  <link rel="stylesheet" href="../static/css/style.css?v=6">
 </head>
 <body data-page="analysis"
       data-max-population="3000"
@@ -105,8 +105,8 @@
     <div class="card">
       <div class="stat-label">Waktu eksekusi (satu kali jalan)</div>
       <dl class="kv mt">
-        <dt><span class="badge badge-overall">Iteratif</span></dt><dd class="num" id="t-it">–</dd>
-        <dt><span class="badge" style="background:#FEF3C7;color:#92400E">Rekursif + memo</span></dt><dd class="num" id="t-rec">–</dd>
+        <dt><span class="badge badge-iterative">Iteratif</span></dt><dd class="num" id="t-it">–</dd>
+        <dt><span class="badge badge-recursive">Rekursif + memo</span></dt><dd class="num" id="t-rec">–</dd>
       </dl>
       <p class="muted small" style="margin-bottom:0">Untuk perbandingan yang layak dilaporkan, gunakan halaman Performa (median beberapa pengulangan).</p>
     </div>
@@ -175,7 +175,7 @@
   </footer>
 
   <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
-  <script src="../static/js/app.js"></script>
+  <script src="../static/js/app.js?v=2"></script>
   <script src="../static/js/dropdown.js?v=2"></script>
   <script src="../static/js/analysis.js"></script>
 </body>

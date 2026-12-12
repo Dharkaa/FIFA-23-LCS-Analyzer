@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Performance Analysis · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="../static/css/style.css?v=5">
+  <link rel="stylesheet" href="../static/css/style.css?v=6">
 </head>
 <body data-page="performance"
       data-max-population="3000"
@@ -69,15 +69,36 @@
 </form>
 
 <div id="results" class="hidden">
-  <section class="grid grid-2 mt-lg">
-    <div class="card">
-      <div class="card-header"><div><h2>Waktu eksekusi (median)</h2><p>milidetik terhadap ukuran input n (= m)</p></div></div>
-      <div class="chart-box"><canvas id="chart-time" role="img" aria-label="Grafik waktu eksekusi LCS iteratif dan rekursif"></canvas></div>
+  <section class="grid grid-3 mt-lg">
+    <div class="card stat"><div class="stat-label" id="k1-label">Iteratif lebih cepat</div><div class="stat-value" id="k1-value">–</div><div class="stat-sub" id="k1-sub"></div></div>
+    <div class="card stat"><div class="stat-label" id="k2-label">Waktu per sel iteratif (n ≥ 100)</div><div class="stat-value" id="k2-value">–</div><div class="stat-sub" id="k2-sub"></div></div>
+    <div class="card stat"><div class="stat-label" id="k3-label">Memori per eksekusi</div><div class="stat-value" id="k3-value">–</div><div class="stat-sub" id="k3-sub"></div></div>
+  </section>
+
+  <section class="card mt">
+    <div class="card-header">
+      <div><h2 id="chart-title">Waktu eksekusi (median)</h2><p id="chart-sub"></p></div>
+      <div class="seg" role="tablist" aria-label="Pilih metrik grafik">
+        <button type="button" role="tab" class="seg-btn" data-metric="time" aria-selected="true">Waktu</button>
+        <button type="button" role="tab" class="seg-btn" data-metric="cell" aria-selected="false">Waktu per sel</button>
+        <button type="button" role="tab" class="seg-btn" data-metric="mem" aria-selected="false">Memori</button>
+      </div>
     </div>
-    <div class="card">
-      <div class="card-header"><div><h2>Memori dialokasikan per eksekusi</h2><p>megabyte di heap (tabel DP/memo int32 + hasil); stack rekursi tidak termasuk. Kedua garis berimpit bila alokasinya sama.</p></div></div>
-      <div class="chart-box"><canvas id="chart-mem" role="img" aria-label="Grafik memori LCS iteratif dan rekursif"></canvas></div>
+    <div class="legend-pills" aria-label="Tampilkan atau sembunyikan seri">
+      <button type="button" class="legend-pill" data-series="0" aria-pressed="true">
+        <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" class="lp-line lp-it"></line><circle cx="11" cy="5" r="3.5" class="lp-mark lp-it"></circle></svg>
+        <span>Iteratif (Bottom-Up)</span>
+      </button>
+      <button type="button" class="legend-pill" data-series="1" aria-pressed="true">
+        <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" class="lp-line lp-rec" stroke-dasharray="5 4"></line><path d="M11 1 L15.5 8.5 L6.5 8.5 Z" class="lp-mark lp-rec"></path></svg>
+        <span>Rekursif + Memoization</span>
+      </button>
     </div>
+    <div class="chart-box chart-box-lg">
+      <canvas id="chart" role="img" aria-label="Grafik garis hasil benchmark LCS iteratif dan rekursif"></canvas>
+      <div class="chart-tip hidden" id="chart-tip" role="status" aria-live="polite"></div>
+    </div>
+    <p class="muted small chart-foot hidden" id="chart-foot">Titik yang tercatat 0 tidak digambar: durasinya di bawah resolusi timer sistem operasi (di Windows ± 0,5 ms). Gunakan ukuran n yang lebih besar untuk hasil yang terukur. Angka lengkap ada di tabel hasil.</p>
   </section>
 
   <section class="card mt">
@@ -133,11 +154,11 @@
   </footer>
 
   <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
-  <script src="../static/js/app.js"></script>
+  <script src="../static/js/app.js?v=2"></script>
   <script src="../static/js/dropdown.js?v=2"></script>
   
 <script src="../static/vendor/chart.js"></script>
-<script src="../static/js/benchmark.js"></script>
+<script src="../static/js/benchmark.js?v=2"></script>
 
 </body>
 </html>

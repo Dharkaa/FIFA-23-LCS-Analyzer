@@ -65,7 +65,7 @@
       return row(p, p.rank_overall, p.overall, "var(--color-overall)", p.potential);
     }).join("") || '<tr><td colspan="6" class="empty">Tidak ada pemain yang cocok.</td></tr>';
     $("tb-potential").innerHTML = pt.slice(s, e).map(function (p) {
-      return row(p, p.rank_potential, p.potential, "#0B7A63", p.overall);
+      return row(p, p.rank_potential, p.potential, "var(--color-potential-ink)", p.overall);
     }).join("") || '<tr><td colspan="6" class="empty">Tidak ada pemain yang cocok.</td></tr>';
 
     $("pager").innerHTML =

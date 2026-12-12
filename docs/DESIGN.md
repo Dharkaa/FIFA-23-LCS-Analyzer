@@ -1279,7 +1279,7 @@ Request `compare`/`dp-table` memakai format bagian 10.4 (`population.mode` = `al
 - **Sampling deterministik**: partial Fisher–Yates dengan `math/rand` ber-seed pada populasi terurut ID, tanpa melihat Overall/Potential.
 - **ID duplikat**: semua baris yang ID-nya duplikat ditolak dan dilaporkan; tidak ada yang dipilih diam-diam.
 - **Satu komputasi berat dalam satu waktu** (semaphore) dan `runtime.GC()` di antara iteratif dan rekursif, agar dua tabel besar tidak tersimpan bersamaan.
-- **Benchmark** memakai `time.Now/time.Since` di sekitar pemanggilan algoritma (termasuk alokasi tabel dan rekonstruksi), median dari beberapa pengulangan, serta `runtime.MemStats.TotalAlloc` untuk alokasi heap. Hasil diverifikasi sebelum diterima.
+- **Benchmark** mengukur waktu di sekitar pemanggilan algoritma (termasuk alokasi tabel dan rekonstruksi) dengan jam monotonic beresolusi tinggi (`QueryPerformanceCounter` di Windows, `time.Now` di sistem lain). Satu sampel berlangsung minimal 1 ms: eksekusi yang lebih singkat diulang di dalam sampel lalu dirata-rata, sehingga n kecil tidak tercatat 0. Dilaporkan median dari beberapa pengulangan, serta `runtime.MemStats.TotalAlloc` untuk alokasi heap per eksekusi. Hasil diverifikasi sebelum diterima.
 
 ### 20.4 Uji kelayakan ukuran populasi (hasil terukur)
 

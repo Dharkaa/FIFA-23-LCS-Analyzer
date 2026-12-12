@@ -96,8 +96,11 @@ type Measurement struct {
 	IterativeAllocBytes uint64  `json:"iterative_alloc_bytes"` // per eksekusi
 	RecursiveAllocBytes uint64  `json:"recursive_memo_alloc_bytes"`
 	RecursiveCellsRatio float64 `json:"recursive_cells_ratio"` // sel memo yang dihitung / n×m
-	ResultsMatch        bool    `json:"results_match"`
-	Valid               bool    `json:"valid"`
+	// Jumlah eksekusi di dalam satu sampel (≥ 1); waktu di atas sudah dibagi angka ini.
+	IterativeRunsPerSample int  `json:"iterative_runs_per_sample"`
+	RecursiveRunsPerSample int  `json:"recursive_memo_runs_per_sample"`
+	ResultsMatch           bool `json:"results_match"`
+	Valid                  bool `json:"valid"`
 }
 
 // Measure menjalankan kedua algoritma sebanyak reps kali pada pasangan (x, y) yang identik.
@@ -109,8 +112,9 @@ func Measure(x, y []int, reps int) (Measurement, error) {
 	}
 	m := Measurement{N: len(x), M: len(y), Repetitions: reps}
 
-	itTimes, itAlloc, itRes := run(reps, func() lcs.Result { return lcs.Iterative(x, y) })
-	recTimes, recAlloc, recRes := run(reps, func() lcs.Result { return lcs.Recursive(x, y) })
+	itTimes, itAlloc, itInner, itRes := run(reps, func() lcs.Result { return lcs.Iterative(x, y) })
+	recTimes, recAlloc, recInner, recRes := run(reps, func() lcs.Result { return lcs.Recursive(x, y) })
+	m.IterativeRunsPerSample, m.RecursiveRunsPerSample = itInner, recInner
 
 	m.IterativeNs, m.IterativeMinNs = median(itTimes), itTimes[0]
 	m.RecursiveNs, m.RecursiveMinNs = median(recTimes), recTimes[0]
@@ -133,22 +137,46 @@ func Measure(x, y []int, reps int) (Measurement, error) {
 	return m, nil
 }
 
-// run mengukur fn sebanyak reps kali dan mengembalikan durasi terurut,
-// rata-rata byte yang dialokasikan per eksekusi, dan hasil terakhir.
-func run(reps int, fn func() lcs.Result) ([]int64, uint64, lcs.Result) {
+// minSampleNs adalah durasi minimum satu sampel. Eksekusi yang lebih singkat diulang
+// beberapa kali di dalam satu sampel lalu dirata-rata, agar tidak tenggelam di bawah
+// resolusi timer (terutama di browser/WebAssembly dan Windows).
+const (
+	minSampleNs = int64(time.Millisecond)
+	maxInner    = 1 << 20
+)
+
+// run mengukur fn sebanyak reps sampel dan mengembalikan durasi per eksekusi (terurut),
+// rata-rata byte yang dialokasikan per eksekusi, jumlah eksekusi per sampel, dan hasil terakhir.
+func run(reps int, fn func() lcs.Result) ([]int64, uint64, int, lcs.Result) {
+	var res lcs.Result
+	// Kalibrasi (juga berfungsi sebagai pemanasan): gandakan jumlah eksekusi per sampel
+	// sampai satu sampel berlangsung ≥ minSampleNs.
+	inner := 1
+	for {
+		t0 := nowNs()
+		for i := 0; i < inner; i++ {
+			res = fn()
+		}
+		if nowNs()-t0 >= minSampleNs || inner >= maxInner {
+			break
+		}
+		inner *= 2
+	}
+
 	runtime.GC()
 	var before, after runtime.MemStats
 	times := make([]int64, reps)
-	var res lcs.Result
 	runtime.ReadMemStats(&before)
 	for r := 0; r < reps; r++ {
-		start := time.Now()
-		res = fn()
-		times[r] = time.Since(start).Nanoseconds()
+		t0 := nowNs()
+		for i := 0; i < inner; i++ {
+			res = fn()
+		}
+		times[r] = (nowNs() - t0) / int64(inner)
 	}
 	runtime.ReadMemStats(&after)
 	sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
-	return times, (after.TotalAlloc - before.TotalAlloc) / uint64(reps), res
+	return times, (after.TotalAlloc - before.TotalAlloc) / uint64(reps*inner), inner, res
 }
 
 func median(sorted []int64) int64 {
@@ -178,7 +206,8 @@ func Env() Environment {
 		Arch:      runtime.GOARCH,
 		NumCPU:    runtime.NumCPU(),
 		CPUModel:  cpuModel(),
-		Timer:     "time.Now / time.Since di sekitar pemanggilan algoritma (termasuk alokasi tabel DP/memo dan rekonstruksi)",
+		Timer: clockName() + " di sekitar pemanggilan algoritma (termasuk alokasi tabel DP/memo dan rekonstruksi); " +
+			"satu sampel ≥ 1 ms, eksekusi singkat diulang di dalam sampel lalu dirata-rata",
 		Statistic: "median dari beberapa pengulangan; alokasi = runtime.MemStats.TotalAlloc per eksekusi",
 	}
 }

@@ -66,7 +66,7 @@
       return '<tr class="is-lcs"><td class="r">' + (i + 1) + '</td><td class="r mono">' + p.id + '</td><td class="name">' + App.esc(p.name) +
         "</td><td>" + App.esc(p.club || "–") + "</td><td>" + App.esc(p.position || "–") + '</td><td class="r">' + (p.age || "–") +
         '</td><td class="r">' + p.overall + '</td><td class="r" style="color:var(--color-overall)">' + p.rank_overall +
-        '</td><td class="r">' + p.potential + '</td><td class="r" style="color:#0B7A63">' + p.rank_potential + "</td></tr>";
+        '</td><td class="r">' + p.potential + '</td><td class="r" style="color:var(--color-potential-ink)">' + p.rank_potential + "</td></tr>";
     }).join("") || '<tr><td colspan="10" class="empty">LCS kosong.</td></tr>';
   }
 
