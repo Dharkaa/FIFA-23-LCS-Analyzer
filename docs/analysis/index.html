@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LCS Analysis · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="../static/css/style.css?v=6">
+  <link rel="stylesheet" href="../static/css/style.css?v=7">
 </head>
 <body data-page="analysis"
       data-max-population="3000"
@@ -40,6 +40,11 @@
     <div>
       <h2>Populasi analisis</h2>
       <p>Satu populasi yang sama dipakai untuk ranking Overall dan Potential. Filter dan sampel tidak memakai nilai Overall/Potential.</p>
+      <ol class="muted small pop-steps">
+        <li>Filter metadata (posisi, klub, usia) diterapkan <b>sekali</b> pada pemain valid.</li>
+        <li>Mode sampel: N pemain diambil secara acak deterministik dengan <b>seed</b> (Fisher–Yates parsial); seed yang sama selalu memberi anggota yang sama.</li>
+        <li>Populasi yang sama diurutkan dua kali: Overall ↓ dan Potential ↓. Bila nilainya seri, tie-breaker <b>Player ID ↑</b>.</li>
+      </ol>
     </div>
   </div>
   <div class="form-grid">
@@ -49,6 +54,7 @@
         <option value="sample">Sampel deterministik</option>
         <option value="all_valid">Seluruh pemain valid (setelah filter)</option>
       </select>
+      <div class="hint">Tabel DP 4 × (N+1)² byte per algoritma; 17.660 pemain ≈ 1,25 GB.</div>
     </div>
     <div class="field" data-sample-only>
       <label for="f-size">Ukuran sampel (N)</label>
@@ -112,18 +118,47 @@
     </div>
   </section>
 
+  <section class="card mt">
+    <div class="card-header"><div><h2>Relasi DP yang dipakai</h2><p>Definisi dan rumus yang dijalankan oleh kedua implementasi.</p></div></div>
+    <div class="grid grid-2">
+      <dl class="kv">
+        <dt>X</dt><dd>sequence Player ID urut ranking Overall</dd>
+        <dt>Y</dt><dd>sequence Player ID urut ranking Potential</dd>
+        <dt>n, m</dt><dd>n = |X|, m = |Y|; pada Same Population n = m = N</dd>
+        <dt>L[i][j]</dt><dd>panjang LCS dari X[0..i) dan Y[0..j)</dd>
+      </dl>
+      <div>
+<pre class="formula">L[i][0] = L[0][j] = 0
+L[i][j] = L[i−1][j−1] + 1  bila X[i−1] = Y[j−1]
+L[i][j] = max(L[i−1][j], L[i][j−1])  bila berbeda
+Hasil   = L[n][m]</pre>
+      </div>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Rekonstruksi berjalan mundur dari <code>(n, m)</code>: bila elemen sama, ambil elemen dan bergerak diagonal; bila berbeda, bergerak ke sel yang nilainya lebih besar, dan bila keduanya sama, <b>pilih atas</b> (i−1). Aturan yang sama dipakai iteratif dan rekursif, sehingga sequence LCS keduanya identik bila tabelnya sama. Biaya rekonstruksi <code>O(n + m)</code> dan termasuk dalam waktu yang diukur.</p>
+  </section>
+
   <section class="card mt card-accent-lcs" id="baseline-card">
     <div class="card-header">
       <div><h2>Pembanding: urutan acak</h2><p>Berapa panjang LCS yang muncul secara kebetulan untuk populasi berukuran sama? Patokan ini membuat angka LCS bisa ditafsirkan.</p></div>
       <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
     </div>
     <div class="bars" id="baseline-bars"></div>
+    <dl class="kv mt" id="baseline-kv"></dl>
     <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="card mt hidden" id="tie-card">
+    <div class="card-header">
+      <div><h2>Uji sensitivitas tie-breaker</h2><p>Eksperimen terpisah: populasi yang sama diurutkan ulang dengan tie-breaker Player ID descending. Hasil utama tidak berubah.</p></div>
+    </div>
+    <dl class="kv" id="tie-kv"></dl>
+    <p class="muted small" id="tie-note" style="margin-bottom:0"></p>
   </section>
 
   <section class="card mt">
     <div class="card-header"><h2>Validasi hasil</h2><span id="valid-badge"></span></div>
     <ul class="checklist" id="checklist"></ul>
+    <p class="muted small" style="margin-bottom:0">Validasi memastikan hasil adalah subsequence dari X dan Y (sah) dan kedua implementasi memberi panjang yang sama; panjang maksimum dijamin oleh relasi DP di atas dan diuji dengan fixture pada <code>go test ./internal/lcs</code>.</p>
   </section>
 
   <section class="grid grid-2 mt">
@@ -174,9 +209,9 @@
     </div>
   </footer>
 
-  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
-  <script src="../static/js/app.js?v=2"></script>
+  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15,"baseline_trials":30}};</script>
+  <script src="../static/js/app.js?v=3"></script>
   <script src="../static/js/dropdown.js?v=2"></script>
-  <script src="../static/js/analysis.js"></script>
+  <script src="../static/js/analysis.js?v=2"></script>
 </body>
 </html>

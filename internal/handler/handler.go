@@ -20,14 +20,31 @@ import (
 	"fifa23-lcs-analyzer/internal/ranking"
 )
 
-// Limits adalah batas aman aplikasi (dapat diatur melalui flag di main.go).
+// Limits adalah batas aman aplikasi. Server lokal mengaturnya lewat flag di
+// cmd/server (default populasi 5000, benchmark 3000); build GitHub Pages memakai
+// nilai lebih kecil di cmd/staticgen (3000 dan 2000) karena berjalan di browser
+// (WebAssembly, satu thread, memori terbatas). Frontend membaca nilai ini saat
+// runtime, sehingga batas di UI selalu sama dengan batas yang diperiksa backend.
 type Limits struct {
 	MaxPopulation  int `json:"max_population"`
 	MaxBenchmarkN  int `json:"max_benchmark_n"`
 	MaxBenchSizes  int `json:"max_benchmark_sizes"`
 	MaxRepetitions int `json:"max_repetitions"`
 	MaxDP          int `json:"max_dp"`
+	// BaselineTrials adalah jumlah permutasi acak yang DIMINTA untuk pembanding.
+	// Untuk N besar jumlahnya dikurangi otomatis (lihat lcs.BaselineTrials). 0 = default.
+	BaselineTrials int `json:"baseline_trials"`
 }
+
+// Konfigurasi pembanding acak.
+const (
+	DefaultBaselineTrials = 30            // jumlah trial default
+	minBaselineTrials     = 5             // trial minimum walau N besar
+	baselineCellBudget    = 1_000_000_000 // anggaran total sel DP seluruh trial (±1 detik native)
+)
+
+// tieBreakUtama adalah deskripsi aturan tie-breaker hasil utama.
+const tieBreakUtama = "Overall/Potential descending, lalu Player ID ascending jika nilai sama"
 
 // Server menyimpan dataset yang sudah dimuat, template, dan konfigurasi.
 type Server struct {
@@ -239,7 +256,7 @@ func (s *Server) handleCompare(w http.ResponseWriter, r *http.Request) {
 	resp := CompareResponse{
 		Population:       pop,
 		PopulationSize:   pop.Size,
-		TieBreak:         "Overall/Potential descending, lalu Player ID ascending jika nilai sama",
+		TieBreak:         tieBreakUtama,
 		RankingOverall:   x,
 		RankingPotential: y,
 		Iterative:        it,
@@ -301,21 +318,53 @@ func (s *Server) handleCompare(w http.ResponseWriter, r *http.Request) {
 	resp.Validation = v
 
 	// Pembanding: LCS sequence X terhadap permutasi acak dari X (ukuran populasi sama).
-	base := lcs.RandomBaseline(x, baselineTrials, pop.Seed)
+	diminta := s.limits.BaselineTrials
+	if diminta <= 0 {
+		diminta = DefaultBaselineTrials
+	}
+	trials := lcs.BaselineTrials(len(x), diminta, minBaselineTrials, baselineCellBudget)
+	base := lcs.RandomBaseline(x, trials, pop.Seed)
+	base.RequestedTrials = diminta
 	resp.Baseline = BaselineView{Baseline: base}
 	if base.MeanLength > 0 {
 		resp.Baseline.Ratio = float64(it.Length) / base.MeanLength
 	}
+
+	// Uji sensitivitas tie-breaker: eksperimen TERPISAH, tidak mengubah hasil utama.
+	resp.TieSensitivity = tieSensitivity(pop.Players, it.Length)
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// baselineTrials adalah jumlah permutasi acak untuk pembanding LCS.
-const baselineTrials = 5
+// tieSensitivity menghitung ulang panjang LCS dengan tie-breaker alternatif
+// (Player ID descending) pada populasi yang sama. Hanya panjang yang dihitung
+// (lcs.Length, memori O(N)), sehingga tidak ada tabel DP kedua yang dialokasikan.
+func tieSensitivity(pop []data.Player, panjangUtama int) *TieSensitivity {
+	alt, err := ranking.BuildWith(pop, ranking.TieBreakAlternatif)
+	if err != nil {
+		return nil
+	}
+	panjangAlt := lcs.Length(alt.X, alt.Y)
+	ts := &TieSensitivity{
+		MainRule:      tieBreakUtama,
+		AltRule:       "Overall/Potential descending, lalu Player ID descending jika nilai sama",
+		MainLength:    panjangUtama,
+		AltLength:     panjangAlt,
+		Delta:         panjangAlt - panjangUtama,
+		TiedOverall:   ranking.TiedPlayers(pop, true),
+		TiedPotential: ranking.TiedPlayers(pop, false),
+	}
+	if n := len(pop); n > 0 {
+		ts.MainSimilarity = 100 * float64(panjangUtama) / float64(n)
+		ts.AltSimilarity = 100 * float64(panjangAlt) / float64(n)
+	}
+	return ts
+}
 
 func runAlgo(name string, x, y []int, fn func(x, y []int) lcs.Result) AlgoResult {
-	start := time.Now()
+	// Timer resolusi tinggi (QPC di Windows) agar populasi kecil tidak tercatat 0 ns.
+	start := benchmark.NowNs()
 	res := fn(x, y)
-	elapsed := time.Since(start).Nanoseconds()
+	elapsed := benchmark.NowNs() - start
 	out := AlgoResult{Name: name, LCSIDs: res.Sequence, Length: res.Length, RuntimeNs: elapsed, Valid: true}
 	if out.LCSIDs == nil {
 		out.LCSIDs = []int{}

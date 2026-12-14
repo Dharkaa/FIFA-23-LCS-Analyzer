@@ -26,6 +26,44 @@ var cases = []tc{
 	{"klasik ABCBDAB/BDCABA", []int{'A', 'B', 'C', 'B', 'D', 'A', 'B'}, []int{'B', 'D', 'C', 'A', 'B', 'A'}, 4},
 }
 
+// Fixture wajib (README perbaikan bagian 13.2): panjang LCS yang sudah diketahui
+// membuktikan hasilnya MAKSIMUM, bukan sekadar subsequence yang sah.
+var fixtureWajib = []tc{
+	{"identik [1,2,3]", []int{1, 2, 3}, []int{1, 2, 3}, 3},
+	{"terbalik [1,2,3]/[3,2,1]", []int{1, 2, 3}, []int{3, 2, 1}, 1},
+	{"[1,2,3,4]/[1,3,4]", []int{1, 2, 3, 4}, []int{1, 3, 4}, 3},
+	{"[1,2,4,3]/[1,3,4]", []int{1, 2, 4, 3}, []int{1, 3, 4}, 2},
+	{"X kosong", []int{}, []int{1, 2}, 0},
+	{"Y kosong", []int{1, 2}, []int{}, 0},
+	{"keduanya kosong", []int{}, []int{}, 0},
+}
+
+func TestFixtureWajib(t *testing.T) {
+	for _, c := range fixtureWajib {
+		check(t, c.name, c.x, c.y, c.want)
+	}
+}
+
+func TestBaselineTrials(t *testing.T) {
+	cases := []struct {
+		n, requested, min int
+		budget            int64
+		want              int
+	}{
+		{500, 30, 5, 1e9, 30},   // 30 × 250.000 sel masih dalam anggaran
+		{5000, 30, 5, 1e9, 30},  // 30 × 25 juta = 7,5e8 ≤ 1e9
+		{10000, 30, 5, 1e9, 10}, // 1e9 / 1e8 = 10
+		{17660, 30, 5, 1e9, 5},  // anggaran hanya cukup 3 → minimum 5
+		{100, 30, 5, 0, 30},     // tanpa anggaran
+		{100, 3, 5, 1e9, 3},     // tidak pernah melebihi yang diminta
+	}
+	for _, c := range cases {
+		if got := BaselineTrials(c.n, c.requested, c.min, c.budget); got != c.want {
+			t.Errorf("BaselineTrials(n=%d) = %d, want %d", c.n, got, c.want)
+		}
+	}
+}
+
 // bruteForce menghitung panjang LCS secara rekursif murni (tanpa memo) untuk input kecil.
 func bruteForce(x, y []int) int {
 	if len(x) == 0 || len(y) == 0 {

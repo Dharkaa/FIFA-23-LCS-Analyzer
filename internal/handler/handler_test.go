@@ -67,8 +67,13 @@ func TestCompareEndToEnd(t *testing.T) {
 	if resp.LCSLength != 2 {
 		t.Errorf("panjang LCS = %d, want 2", resp.LCSLength)
 	}
-	if b := resp.Baseline; b.Trials != 5 || len(b.Lengths) != 5 || b.MeanLength <= 0 || b.Ratio <= 0 {
+	if b := resp.Baseline; b.Trials != DefaultBaselineTrials || b.RequestedTrials != DefaultBaselineTrials ||
+		len(b.Lengths) != DefaultBaselineTrials || b.MeanLength <= 0 || b.Ratio <= 0 {
 		t.Errorf("pembanding acak tidak lengkap: %+v", b)
+	}
+	ts := resp.TieSensitivity
+	if ts == nil || ts.MainLength != resp.LCSLength || ts.Delta != ts.AltLength-ts.MainLength || ts.AltLength < 1 {
+		t.Errorf("uji sensitivitas tie-breaker tidak lengkap: %+v", ts)
 	}
 }
 

@@ -22,6 +22,8 @@ func main() {
 	maxPop := flag.Int("max-population", 5000, "batas ukuran populasi untuk perbandingan ranking (seluruh 17660 pemain butuh ±1,3 GB RAM)")
 	maxBench := flag.Int("max-benchmark", 3000, "batas ukuran input per titik benchmark via website")
 	maxDP := flag.Int("max-dp", 15, "batas ukuran populasi untuk visualisasi tabel DP")
+	baseTrials := flag.Int("baseline-trials", handler.DefaultBaselineTrials,
+		"jumlah permutasi acak pembanding LCS (dikurangi otomatis untuk N besar, minimal 5)")
 	flag.Parse()
 
 	// Platform hosting (Render, Railway, Fly.io, dll.) memberi port lewat env PORT.
@@ -35,6 +37,7 @@ func main() {
 		MaxBenchSizes:  12,
 		MaxRepetitions: 20,
 		MaxDP:          *maxDP,
+		BaselineTrials: *baseTrials,
 	}
 
 	start := time.Now()

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ranking Comparison · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="../static/css/style.css?v=6">
+  <link rel="stylesheet" href="../static/css/style.css?v=7">
 </head>
 <body data-page="ranking"
       data-max-population="3000"
@@ -31,7 +31,8 @@
     
 <section class="page-header">
   <h1>Ranking Comparison</h1>
-  <p>Bentuk satu populasi, urutkan salinannya berdasarkan Overall dan Potential (tie-breaker: Player ID ascending), lalu bandingkan kedua sequence dengan LCS.</p>
+  <p>Bentuk satu populasi, urutkan salinannya berdasarkan Overall dan Potential (tie-breaker: Player ID ascending), lalu bandingkan kedua sequence dengan LCS.
+    Filter diterapkan sekali sebelum ranking dibuat, sampel diambil dengan seed tanpa melihat Overall/Potential, dan sorting <code>O(N log N)</code> adalah tahap persiapan yang terpisah dari LCS.</p>
 </section>
 
 
@@ -40,6 +41,11 @@
     <div>
       <h2>Populasi analisis</h2>
       <p>Satu populasi yang sama dipakai untuk ranking Overall dan Potential. Filter dan sampel tidak memakai nilai Overall/Potential.</p>
+      <ol class="muted small pop-steps">
+        <li>Filter metadata (posisi, klub, usia) diterapkan <b>sekali</b> pada pemain valid.</li>
+        <li>Mode sampel: N pemain diambil secara acak deterministik dengan <b>seed</b> (Fisher–Yates parsial); seed yang sama selalu memberi anggota yang sama.</li>
+        <li>Populasi yang sama diurutkan dua kali: Overall ↓ dan Potential ↓. Bila nilainya seri, tie-breaker <b>Player ID ↑</b>.</li>
+      </ol>
     </div>
   </div>
   <div class="form-grid">
@@ -49,6 +55,7 @@
         <option value="sample">Sampel deterministik</option>
         <option value="all_valid">Seluruh pemain valid (setelah filter)</option>
       </select>
+      <div class="hint">Tabel DP 4 × (N+1)² byte per algoritma; 17.660 pemain ≈ 1,25 GB.</div>
     </div>
     <div class="field" data-sample-only>
       <label for="f-size">Ukuran sampel (N)</label>
@@ -99,6 +106,7 @@
       <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
     </div>
     <div class="bars" id="baseline-bars"></div>
+    <dl class="kv mt" id="baseline-kv"></dl>
     <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
   </section>
 
@@ -147,9 +155,9 @@
     </div>
   </footer>
 
-  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
-  <script src="../static/js/app.js?v=2"></script>
+  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15,"baseline_trials":30}};</script>
+  <script src="../static/js/app.js?v=3"></script>
   <script src="../static/js/dropdown.js?v=2"></script>
-  <script src="../static/js/ranking.js"></script>
+  <script src="../static/js/ranking.js?v=2"></script>
 </body>
 </html>

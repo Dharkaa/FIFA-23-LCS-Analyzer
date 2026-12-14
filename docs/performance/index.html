@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Performance Analysis · FIFA 23 LCS Analyzer</title>
-  <link rel="stylesheet" href="../static/css/style.css?v=6">
+  <link rel="stylesheet" href="../static/css/style.css?v=7">
 </head>
 <body data-page="performance"
       data-max-population="3000"
@@ -31,12 +31,12 @@
     
 <section class="page-header">
   <h1>Performance Analysis</h1>
-  <p>Benchmark LCS iteratif dan rekursif + memoization pada pasangan sequence yang identik. Waktu parsing CSV, sorting ranking, HTTP, dan render grafik tidak ikut diukur.</p>
+  <p>Benchmark LCS iteratif dan rekursif + memoization pada pasangan sequence yang identik. Yang diukur adalah pemanggilan algoritma utuh: alokasi tabel, pengisian state DP, dan rekonstruksi LCS. Parsing CSV, filter, sampling, sorting ranking <code>O(N log N)</code>, HTTP, dan render grafik disiapkan di luar timer.</p>
 </section>
 
 <form class="card" id="bench-form" novalidate>
   <div class="card-header">
-    <div><h2>Konfigurasi benchmark</h2><p>Ukuran maks. 2.000 per titik, 20 pengulangan. Ukuran lebih besar jalankan lewat <code>go test -bench</code>.</p></div>
+    <div><h2>Konfigurasi benchmark</h2><p>Ukuran maks. 2.000 per titik, 12 ukuran, 20 pengulangan. Batas ini dibaca dari konfigurasi yang sedang berjalan: server lokal (<code>go run ./cmd/server</code>) default 3.000 dan dapat diubah dengan flag <code>-max-benchmark</code>, sedangkan versi GitHub Pages memakai 2.000 karena komputasi berjalan di browser (WebAssembly, satu thread). Ukuran lebih besar jalankan lewat <code>go test -bench</code>.</p></div>
   </div>
   <div class="form-grid">
     <div class="field" style="grid-column: span 2">
@@ -71,8 +71,8 @@
 <div id="results" class="hidden">
   <section class="grid grid-3 mt-lg">
     <div class="card stat"><div class="stat-label" id="k1-label">Iteratif lebih cepat</div><div class="stat-value" id="k1-value">–</div><div class="stat-sub" id="k1-sub"></div></div>
-    <div class="card stat"><div class="stat-label" id="k2-label">Waktu per sel iteratif (n ≥ 100)</div><div class="stat-value" id="k2-value">–</div><div class="stat-sub" id="k2-sub"></div></div>
-    <div class="card stat"><div class="stat-label" id="k3-label">Memori per eksekusi</div><div class="stat-value" id="k3-value">–</div><div class="stat-sub" id="k3-sub"></div></div>
+    <div class="card stat"><div class="stat-label" id="k2-label">Waktu per state potensial, iteratif (n ≥ 100)</div><div class="stat-value" id="k2-value">–</div><div class="stat-sub" id="k2-sub"></div></div>
+    <div class="card stat"><div class="stat-label" id="k3-label">Alokasi heap per eksekusi</div><div class="stat-value" id="k3-value">–</div><div class="stat-sub" id="k3-sub"></div></div>
   </section>
 
   <section class="card mt">
@@ -80,8 +80,8 @@
       <div><h2 id="chart-title">Waktu eksekusi (median)</h2><p id="chart-sub"></p></div>
       <div class="seg" role="tablist" aria-label="Pilih metrik grafik">
         <button type="button" role="tab" class="seg-btn" data-metric="time" aria-selected="true">Waktu</button>
-        <button type="button" role="tab" class="seg-btn" data-metric="cell" aria-selected="false">Waktu per sel</button>
-        <button type="button" role="tab" class="seg-btn" data-metric="mem" aria-selected="false">Memori</button>
+        <button type="button" role="tab" class="seg-btn" data-metric="cell" aria-selected="false">Waktu per state</button>
+        <button type="button" role="tab" class="seg-btn" data-metric="mem" aria-selected="false">Alokasi heap</button>
       </div>
     </div>
     <div class="legend-pills" aria-label="Tampilkan atau sembunyikan seri">
@@ -98,7 +98,8 @@
       <canvas id="chart" role="img" aria-label="Grafik garis hasil benchmark LCS iteratif dan rekursif"></canvas>
       <div class="chart-tip hidden" id="chart-tip" role="status" aria-live="polite"></div>
     </div>
-    <p class="muted small chart-foot hidden" id="chart-foot">Titik yang tercatat 0 tidak digambar: durasinya di bawah resolusi timer sistem operasi (di Windows ± 0,5 ms). Gunakan ukuran n yang lebih besar untuk hasil yang terukur. Angka lengkap ada di tabel hasil.</p>
+    <p class="muted small chart-foot hidden" id="chart-foot">Titik yang tercatat 0 tidak digambar (bukan dianggap 0): durasinya di bawah resolusi timer. Gunakan ukuran n yang lebih besar untuk hasil yang terukur. Angka lengkap ada di tabel hasil.</p>
+    <p class="muted small chart-foot" id="metric-note"></p>
   </section>
 
   <section class="card mt">
@@ -111,13 +112,19 @@
         <thead><tr>
           <th class="r">n</th><th class="r">m</th><th class="r">Panjang LCS</th>
           <th class="r">Iteratif (median)</th><th class="r">Rekursif (median)</th>
-          <th class="r" title="waktu median ÷ (n × m)">Iteratif / sel</th><th class="r" title="waktu median ÷ (n × m)">Rekursif / sel</th><th class="r">Rasio rek/it</th>
-          <th class="r">Memori it</th><th class="r">Memori rek</th><th class="r">Sel memo dihitung</th><th>Valid</th>
+          <th class="r" title="waktu median ÷ (n × m)">Iteratif / state</th><th class="r" title="waktu median ÷ (n × m)">Rekursif / state</th><th class="r" title="waktu median rekursif ÷ waktu median iteratif">Rasio rek/it</th>
+          <th class="r" title="runtime.MemStats.TotalAlloc per eksekusi">Alokasi heap Iteratif</th><th class="r" title="runtime.MemStats.TotalAlloc per eksekusi">Alokasi heap Rekursif</th><th class="r" title="state memo yang benar-benar dihitung ÷ (n × m)">State memo dihitung</th><th>Valid</th>
         </tr></thead>
         <tbody id="tb-bench"></tbody>
       </table>
     </div>
     <div class="alert alert-info mt" id="per-cell-note"></div>
+    <ul class="muted small mt notes">
+      <li><b>Waktu (ternormalisasi) per state potensial</b> = waktu median ÷ (n × m). Penyebut n × m adalah jumlah state DP yang <em>mungkin</em> ada; iteratif mengisi semuanya, sedangkan rekursif + memo bisa hanya menghitung sebagian (lihat kolom “State memo dihitung”).</li>
+      <li><b>Rasio rek/it</b> = waktu median rekursif ÷ waktu median iteratif pada n yang sama. Rasio 3× berarti rekursif butuh tiga kali waktu iteratif; rasio tidak dihitung bila salah satu waktu di bawah resolusi timer.</li>
+      <li><b>Alokasi heap</b> diukur dari <code>runtime.MemStats.TotalAlloc</code> per eksekusi; bukan peak RAM dan tidak menghitung stack rekursi sebagai heap.</li>
+      <li>Setiap titik adalah median dari beberapa pengulangan dengan seed tetap; jumlah pengulangan dan seed tercatat di bawah judul tabel dan di “Kondisi eksperimen”.</li>
+    </ul>
   </section>
 
   <section class="grid grid-2 mt">
@@ -132,11 +139,21 @@
           <thead><tr><th>Implementasi</th><th>Waktu terburuk</th><th>Ruang</th></tr></thead>
           <tbody>
             <tr><td>Iteratif Bottom-Up</td><td><code>O(n × m)</code></td><td><code>O(n × m)</code></td></tr>
-            <tr><td>Rekursif Top-Down + Memo</td><td><code>O(n × m)</code></td><td><code>O(n × m)</code> + stack ≤ n+m</td></tr>
+            <tr><td>Rekursif Top-Down + Memo</td><td><code>O(n × m)</code></td><td><code>O(n × m)</code> + stack <code>O(n + m)</code></td></tr>
+            <tr><td>Rekonstruksi LCS</td><td><code>O(n + m)</code></td><td><code>O(n + m)</code></td></tr>
+            <tr><td>Sorting ranking (persiapan)</td><td><code>O(N log N)</code></td><td><code>O(N)</code></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="muted small" style="margin-bottom:0">Rekursif umumnya lebih lambat karena overhead pemanggilan fungsi dan akses memori yang tidak berurutan, meskipun pada beberapa pola ia hanya menghitung sebagian sel (kolom “Sel memo dihitung”).</p>
+      <ul class="muted small notes" style="margin-bottom:0">
+        <li><b>Ukuran input:</b> panjang sequence n = |X| (ranking Overall) dan m = |Y| (ranking Potential).</li>
+        <li><b>Operasi dasar:</b> membandingkan X[i−1] dengan Y[j−1] lalu mengisi satu state <code>L[i][j]</code>.</li>
+        <li>Setiap state <code>(i, j)</code> dihitung paling banyak satu kali: iteratif mengisi tepat n × m state, rekursif + memo menyimpan hasilnya di memo sehingga panggilan berulang hanya membaca nilai. Karena itu keduanya <code>O(n × m)</code>.</li>
+        <li>Pada Same Population, n = m = N, jadi waktu dan ruangnya <code>O(N²)</code>, ditambah stack rekursi <code>O(N)</code> untuk versi rekursif.</li>
+        <li>Sorting dilakukan sebelum timer dimulai sehingga tidak ikut diukur; rekonstruksi <code>O(n + m)</code> ikut diukur karena merupakan bagian dari pemanggilan algoritma.</li>
+        <li>Garis yang datar pada grafik waktu per state adalah <em>indikasi empiris</em> bahwa pertumbuhan waktu sesuai <code>O(n × m)</code>, bukan bukti matematis.</li>
+        <li>Rekursif umumnya lebih lambat karena overhead pemanggilan fungsi dan akses memori yang tidak berurutan, meskipun pada beberapa pola ia hanya menghitung sebagian state.</li>
+      </ul>
     </div>
   </section>
 </div>
@@ -153,12 +170,12 @@
     </div>
   </footer>
 
-  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15}};</script>
-  <script src="../static/js/app.js?v=2"></script>
+  <script>window.LCS_STATIC={base:"../",limits:{"max_population":3000,"max_benchmark_n":2000,"max_benchmark_sizes":12,"max_repetitions":20,"max_dp":15,"baseline_trials":30}};</script>
+  <script src="../static/js/app.js?v=3"></script>
   <script src="../static/js/dropdown.js?v=2"></script>
   
 <script src="../static/vendor/chart.js"></script>
-<script src="../static/js/benchmark.js?v=2"></script>
+<script src="../static/js/benchmark.js?v=3"></script>
 
 </body>
 </html>

@@ -102,41 +102,60 @@ func Build(players []data.Player, cfg Config, maxSize int) (*Population, error) 
 	return pop, nil
 }
 
-// Filter mengembalikan salinan pemain yang memenuhi filter metadata.
-// Filter usia hanya meloloskan pemain dengan usia yang diketahui.
-func Filter(players []data.Player, f Filters) []data.Player {
-	out := make([]data.Player, 0, len(players))
-	for _, p := range players {
-		if f.Position != nil && !strings.EqualFold(p.Position, *f.Position) {
-			continue
-		}
-		if f.Club != nil && !strings.EqualFold(p.Club, *f.Club) {
-			continue
-		}
-		if f.AgeMin != nil && (p.Age == 0 || p.Age < *f.AgeMin) {
-			continue
-		}
-		if f.AgeMax != nil && (p.Age == 0 || p.Age > *f.AgeMax) {
-			continue
-		}
-		out = append(out, p)
+// ===================== FILTER BERSAMA =====================
+
+// lolosFilter memeriksa apakah satu pemain memenuhi semua filter metadata.
+// Filter usia hanya meloloskan pemain dengan usia yang diketahui (Age ≠ 0).
+func lolosFilter(p data.Player, f Filters) bool {
+	if f.Position != nil && !strings.EqualFold(p.Position, *f.Position) {
+		return false
 	}
-	return out
+	if f.Club != nil && !strings.EqualFold(p.Club, *f.Club) {
+		return false
+	}
+	if f.AgeMin != nil && (p.Age == 0 || p.Age < *f.AgeMin) {
+		return false
+	}
+	if f.AgeMax != nil && (p.Age == 0 || p.Age > *f.AgeMax) {
+		return false
+	}
+	return true
 }
+
+// Filter mengembalikan salinan pemain yang memenuhi filter metadata.
+// Filter dijalankan SEKALI sebelum ranking dibuat, sehingga ranking Overall dan
+// ranking Potential selalu berasal dari himpunan pemain yang sama. O(P) untuk P pemain.
+func Filter(players []data.Player, f Filters) []data.Player {
+	hasil := make([]data.Player, 0, len(players))
+	i := 0
+	for i < len(players) {
+		if lolosFilter(players[i], f) {
+			hasil = append(hasil, players[i])
+		}
+		i += 1
+	}
+	return hasil
+}
+
+// ===================== SAMPLING DETERMINISTIK =====================
 
 // Sample mengambil k pemain secara deterministik dari players (yang sudah diurutkan
 // berdasarkan ID) memakai partial Fisher–Yates dengan seed. Hasil diurutkan ID ascending.
 // Seed dan parameter yang sama selalu menghasilkan anggota yang sama.
+// Sampling tidak melihat Overall/Potential, sehingga tidak bias terhadap rating.
 func Sample(players []data.Player, k int, seed int64) []data.Player {
-	pool := append([]data.Player(nil), players...)
-	rng := rand.New(rand.NewSource(seed))
-	for i := 0; i < k; i++ {
-		j := i + rng.Intn(len(pool)-i)
-		pool[i], pool[j] = pool[j], pool[i]
+	kumpulan := append([]data.Player(nil), players...)
+	acak := rand.New(rand.NewSource(seed))
+	i := 0
+	for i < k {
+		// pilih satu indeks acak dari bagian yang belum terpilih [i, len)
+		j := i + acak.Intn(len(kumpulan)-i)
+		kumpulan[i], kumpulan[j] = kumpulan[j], kumpulan[i]
+		i += 1
 	}
-	out := pool[:k:k]
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	sampel := kumpulan[:k:k]
+	sort.Slice(sampel, func(a, b int) bool { return sampel[a].ID < sampel[b].ID })
+	return sampel
 }
 
 func cleanFilters(f Filters) Filters {

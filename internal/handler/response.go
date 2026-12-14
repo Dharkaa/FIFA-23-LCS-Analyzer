@@ -76,6 +76,21 @@ type CompareResponse struct {
 	ResultsMatch      bool                   `json:"results_match"`
 	Validation        Validation             `json:"validation"`
 	Baseline          BaselineView           `json:"baseline"`
+	TieSensitivity    *TieSensitivity        `json:"tie_sensitivity,omitempty"`
+}
+
+// TieSensitivity adalah hasil uji sensitivitas tie-breaker. Dilaporkan terpisah:
+// hasil utama selalu memakai aturan Player ID ascending.
+type TieSensitivity struct {
+	MainRule       string  `json:"main_rule"`
+	AltRule        string  `json:"alt_rule"`
+	MainLength     int     `json:"main_length"`
+	AltLength      int     `json:"alt_length"`
+	Delta          int     `json:"delta"` // AltLength − MainLength
+	MainSimilarity float64 `json:"main_similarity_percent"`
+	AltSimilarity  float64 `json:"alt_similarity_percent"`
+	TiedOverall    int     `json:"tied_overall"`   // pemain di kelompok Overall yang seri
+	TiedPotential  int     `json:"tied_potential"` // pemain di kelompok Potential yang seri
 }
 
 // BaselineView membandingkan LCS Overall vs Potential dengan LCS terhadap urutan acak.

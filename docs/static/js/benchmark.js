@@ -76,17 +76,23 @@
       rec: function (x) { return x.recursive_memo_ns > 0 ? x.recursive_memo_ns / 1e6 : null; }
     },
     cell: {
-      title: "Waktu per sel DP", unit: "ns / sel",
-      sub: "nanodetik per sel = waktu ÷ (n × m). Garis yang datar berarti waktu tumbuh sesuai O(n × m)",
+      title: "Waktu (ternormalisasi) per state potensial (n × m)", unit: "ns / state",
+      sub: "nanodetik per state = waktu median ÷ (n × m). Garis yang datar adalah indikasi empiris pertumbuhan O(n × m), bukan bukti matematis",
       it: function (x) { return x.iterative_ns > 0 ? perCell(x.iterative_ns, x) : null; },
       rec: function (x) { return x.recursive_memo_ns > 0 ? perCell(x.recursive_memo_ns, x) : null; }
     },
     mem: {
-      title: "Memori per eksekusi", unit: "MB",
-      sub: "megabyte di heap (tabel DP/memo int32 + hasil). Stack rekursi tidak termasuk",
+      title: "Alokasi heap per eksekusi", unit: "MB",
+      sub: "megabyte yang dialokasikan di heap per eksekusi (tabel DP/memo int32 + hasil)",
       it: function (x) { return x.iterative_alloc_bytes / 1048576; },
       rec: function (x) { return x.recursive_memo_alloc_bytes / 1048576; }
     }
+  };
+
+  var METRIC_NOTES = {
+    time: "Median dari " + "beberapa pengulangan per ukuran; tiap sampel minimal 1 ms (eksekusi singkat diulang lalu dirata-rata).",
+    cell: "Penyebut n × m adalah jumlah state potensial. Iteratif mengisi semuanya; rekursif + memo dapat menghitung hanya sebagian, sehingga nilainya dinormalisasi terhadap state potensial, bukan state yang benar-benar dihitung.",
+    mem: "Diukur dari runtime.MemStats.TotalAlloc per eksekusi; bukan peak RAM dan tidak menghitung stack rekursi sebagai heap."
   };
 
   function hexToRgba(hex, a) {
@@ -157,7 +163,7 @@
     if (!hidden[0]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot" style="background:' + COLORS.iterative + '"></i>Iteratif</span><b>' + fmtV(a) + "</b></div>";
     if (!hidden[1]) html += '<div class="tip-row"><span class="tip-key"><i class="tip-dot sq" style="background:' + COLORS.recursive + '"></i>Rekursif</span><b>' + fmtV(b) + "</b></div>";
     var note;
-    if (metric === "mem") note = nearlyEqual(a, b) ? "Alokasi memori sama" : "Rekursif " + nf1.format(b / a) + "× memori iteratif";
+    if (metric === "mem") note = nearlyEqual(a, b) ? "Alokasi heap sama" : "Alokasi heap rekursif " + nf1.format(b / a) + "× iteratif";
     else if (a == null || b == null) note = "Rasio tidak dihitung (di bawah resolusi timer)";
     else if (b >= a) note = "Rekursif " + nf1.format(b / a) + "× lebih lambat";
     else note = "Rekursif " + nf1.format(a / b) + "× lebih cepat";
@@ -218,6 +224,7 @@
     });
     var zero = m.some(function (x) { return x.iterative_ns <= 0 || x.recursive_memo_ns <= 0; });
     $("chart-foot").classList.toggle("hidden", !(zero && metric !== "mem"));
+    $("metric-note").textContent = METRIC_NOTES[metric];
   }
 
   document.querySelectorAll(".seg-btn").forEach(function (btn) {
@@ -255,7 +262,7 @@
     // 2. Rentang waktu per sel untuk n ≥ 100 (bukti empiris O(n × m)).
     var big = both.filter(function (x) { return x.n >= 100; });
     if (big.length < 2) {
-      setKpi("k2", "Waktu per sel iteratif (n ≥ 100)", "–", "Butuh ≥ 2 ukuran n ≥ 100 yang waktunya terukur.");
+      setKpi("k2", "Waktu per state potensial, iteratif (n ≥ 100)", "–", "Butuh ≥ 2 ukuran n ≥ 100 yang waktunya terukur.");
     } else {
       var rng = function (key) {
         var v = big.map(function (x) { return perCell(x[key], x); });
@@ -264,13 +271,13 @@
       var it = rng("iterative_ns"), rec = rng("recursive_memo_ns");
       var span = function (r) { return nf1.format(r[0]) === nf1.format(r[1]) ? nf1.format(r[0]) : nf1.format(r[0]) + "–" + nf1.format(r[1]); };
       var stable = it[1] / it[0] <= 2 && rec[1] / rec[0] <= 2;
-      setKpi("k2", "Waktu per sel iteratif (n ≥ 100)", span(it) + " ns",
-        "rekursif " + span(rec) + " ns" + (stable ? " · rentang sempit, konsisten dengan O(n × m)" : ""));
+      setKpi("k2", "Waktu per state potensial, iteratif (n ≥ 100)", span(it) + " ns",
+        "rekursif " + span(rec) + " ns" + (stable ? " · rentang sempit: indikasi empiris O(n × m)" : ""));
     }
-    // 3. Memori pada n terbesar.
+    // 3. Alokasi heap (TotalAlloc) pada n terbesar.
     var lg = m[m.length - 1];
     var same = nearlyEqual(lg.iterative_alloc_bytes, lg.recursive_memo_alloc_bytes);
-    setKpi("k3", "Memori per eksekusi", App.fmtBytes(lg.iterative_alloc_bytes),
+    setKpi("k3", "Alokasi heap per eksekusi", App.fmtBytes(lg.iterative_alloc_bytes),
       "pada n = " + App.fmtInt(lg.n) + (same ? ", sama untuk kedua implementasi" : " · rekursif " + App.fmtBytes(lg.recursive_memo_alloc_bytes)));
   }
 
@@ -283,7 +290,7 @@
     var big = m.filter(function (x) { return x.n >= 100; });
     var el = $("per-cell-note");
     if (big.length < 2) {
-      el.textContent = "Kolom “/ sel” = waktu median ÷ (n × m). Jalankan beberapa ukuran ≥ 100 untuk melihat apakah nilainya stabil (bukti empiris O(n × m)).";
+      el.textContent = "Kolom “/ state” = waktu median ÷ (n × m). Jalankan beberapa ukuran ≥ 100 untuk melihat apakah nilainya stabil (indikasi empiris O(n × m)).";
       return;
     }
     function range(key) {
@@ -292,10 +299,10 @@
     }
     var it = range("iterative_ns"), rec = range("recursive_memo_ns");
     var sizeRatio = big[big.length - 1].n * big[big.length - 1].m / (big[0].n * big[0].m);
-    el.textContent = "Kolom “/ sel” = waktu median ÷ (n × m). Untuk n ≥ 100, jumlah sel naik " + nfCell.format(sizeRatio).replace(/,00$/, "") +
-      "× (dari n = " + App.fmtInt(big[0].n) + " ke " + App.fmtInt(big[big.length - 1].n) + "), sedangkan waktu per sel iteratif berada di " +
+    el.textContent = "Kolom “/ state” = waktu median ÷ (n × m). Untuk n ≥ 100, jumlah state potensial naik " + nfCell.format(sizeRatio).replace(/,00$/, "") +
+      "× (dari n = " + App.fmtInt(big[0].n) + " ke " + App.fmtInt(big[big.length - 1].n) + "), sedangkan waktu per state iteratif berada di " +
       nfCell.format(it[0]) + "–" + nfCell.format(it[1]) + " ns dan rekursif " + nfCell.format(rec[0]) + "–" + nfCell.format(rec[1]) +
-      " ns. Jika waktu per sel tetap dalam rentang yang sempit (tidak ikut naik sebanding n), pertumbuhan waktu konsisten dengan O(n × m). " +
+      " ns. Bila waktu per state tetap dalam rentang yang sempit (tidak ikut naik sebanding n), itu indikasi empiris bahwa waktu tumbuh sesuai O(n × m) — bukan bukti matematis; buktinya adalah analisis jumlah state di kartu Kompleksitas. " +
       "Kenaikan kecil pada n besar wajar karena efek cache memori.";
   }
 
@@ -307,6 +314,8 @@
     kpis(m);
     drawChart();
 
+    METRIC_NOTES.time = "Median dari " + d.repetitions + " pengulangan per ukuran (seed " + d.seed + "); tiap sampel minimal 1 ms, eksekusi singkat diulang lalu dirata-rata.";
+    $("metric-note").textContent = METRIC_NOTES[metric];
     $("bench-sub").textContent = d.pattern_label + " · seed " + d.seed + " · " + d.repetitions + " pengulangan per ukuran · waktu = median";
     $("tb-bench").innerHTML = m.map(function (x) {
       var ratio = x.iterative_ns > 0 ? (x.recursive_memo_ns / x.iterative_ns) : 0;
@@ -314,7 +323,7 @@
         '<td class="r">' + App.fmtInt(x.n) + '</td><td class="r">' + App.fmtInt(x.m) + '</td><td class="r">' + App.fmtInt(x.lcs_length) + "</td>" +
         '<td class="r">' + App.fmtMs(x.iterative_ns) + '</td><td class="r">' + App.fmtMs(x.recursive_memo_ns) + "</td>" +
         '<td class="r">' + fmtNsCell(x.iterative_ns, x) + '</td><td class="r">' + fmtNsCell(x.recursive_memo_ns, x) + "</td>" +
-        '<td class="r">' + ratio.toFixed(2).replace(".", ",") + "×</td>" +
+        '<td class="r">' + (ratio > 0 && x.recursive_memo_ns > 0 ? ratio.toFixed(2).replace(".", ",") + "×" : "–") + "</td>" +
         '<td class="r">' + App.fmtBytes(x.iterative_alloc_bytes) + '</td><td class="r">' + App.fmtBytes(x.recursive_memo_alloc_bytes) + "</td>" +
         '<td class="r">' + App.fmtPct(100 * x.recursive_cells_ratio) + "</td>" +
         "<td>" + (x.valid ? '<span class="badge badge-success">✓ valid</span>' : '<span class="badge badge-error">✗</span>') + "</td></tr>";
@@ -334,8 +343,8 @@
 
   $("export").addEventListener("click", function () {
     if (!last) return;
-    var rows = [["n", "m", "lcs_length", "iterative_median_ns", "recursive_memo_median_ns", "iterative_ns_per_cell", "recursive_ns_per_cell", "iterative_min_ns", "recursive_memo_min_ns",
-      "iterative_alloc_bytes", "recursive_memo_alloc_bytes", "recursive_cells_ratio", "iterative_runs_per_sample", "recursive_memo_runs_per_sample", "valid"]];
+    var rows = [["n", "m", "lcs_length", "iterative_median_ns", "recursive_memo_median_ns", "iterative_ns_per_potential_state", "recursive_ns_per_potential_state", "iterative_min_ns", "recursive_memo_min_ns",
+      "iterative_heap_alloc_bytes", "recursive_memo_heap_alloc_bytes", "recursive_states_computed_ratio", "iterative_runs_per_sample", "recursive_memo_runs_per_sample", "valid"]];
     last.measurements.forEach(function (x) {
       rows.push([x.n, x.m, x.lcs_length, x.iterative_ns, x.recursive_memo_ns, perCell(x.iterative_ns, x).toFixed(4), perCell(x.recursive_memo_ns, x).toFixed(4), x.iterative_min_ns, x.recursive_memo_min_ns,
         x.iterative_alloc_bytes, x.recursive_memo_alloc_bytes, x.recursive_cells_ratio.toFixed(4), x.iterative_runs_per_sample || 1, x.recursive_memo_runs_per_sample || 1, x.valid]);

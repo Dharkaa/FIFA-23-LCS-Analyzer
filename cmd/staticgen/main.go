@@ -29,7 +29,16 @@ func main() {
 	flag.Parse()
 
 	// Batas lebih kecil dari versi server agar tetap ringan di browser/HP.
-	limits := handler.Limits{MaxPopulation: 3000, MaxBenchmarkN: 2000, MaxBenchSizes: 12, MaxRepetitions: 20, MaxDP: 15}
+	// Batas GitHub Pages lebih kecil dari server lokal (5000/3000) karena komputasi
+	// berjalan di browser lewat WebAssembly: satu thread dan memori tab terbatas.
+	limits := handler.Limits{
+		MaxPopulation:  3000,
+		MaxBenchmarkN:  2000,
+		MaxBenchSizes:  12,
+		MaxRepetitions: 20,
+		MaxDP:          15,
+		BaselineTrials: handler.DefaultBaselineTrials,
+	}
 
 	ds, err := data.LoadFile(*dataPath)
 	if err != nil {

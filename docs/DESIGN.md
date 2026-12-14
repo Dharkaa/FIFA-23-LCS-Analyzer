@@ -1243,9 +1243,12 @@ Flag server:
 | `-addr` | `:8080` | alamat HTTP |
 | `-data` | `dataset/raw/FIFA23_official_data.csv` | path CSV |
 | `-web` | `.` | folder berisi `templates/` dan `static/` |
-| `-max-population` | `5000` | batas populasi Ranking/Analisis. Gunakan `17660` untuk seluruh pemain (butuh ±1,3 GB RAM) |
+| `-max-population` | `5000` | batas populasi Ranking/Analisis. Gunakan `17660` untuk seluruh pemain (tabel DP 4 × (N+1)² byte ≈ 1,25 GB per algoritma) |
 | `-max-benchmark` | `3000` | batas n per titik benchmark lewat website |
 | `-max-dp` | `15` | batas populasi untuk visualisasi tabel DP |
+| `-baseline-trials` | `30` | jumlah permutasi acak pembanding (dikurangi otomatis untuk N besar, minimal 5) |
+
+Build GitHub Pages (`cmd/staticgen`) memakai batas lebih kecil: populasi 3.000 dan benchmark 2.000, karena komputasi berjalan di browser lewat WebAssembly. Frontend membaca batas dari konfigurasi runtime (`/api/config` atau `window.LCS_STATIC`), sehingga UI dan backend selalu memakai angka yang sama.
 
 Jika CSV tidak ditemukan atau header tidak sesuai, server tetap berjalan dan setiap halaman menampilkan pesan error.
 
@@ -1256,9 +1259,9 @@ Jika CSV tidak ditemukan atau header tidak sesuai, server tetap berjalan dan set
 | `/` | Dashboard: ringkasan dataset, cara kerja, analisis terakhir (disimpan di browser) |
 | `/dataset` | Dataset Overview: jumlah baris, ID unik, kolom, rentang rating, baris ditolak |
 | `/ranking` | Form populasi + dua tabel ranking (cari, filter "hanya LCS", paginasi, export CSV) |
-| `/analysis` | Sequence X/Y, LCS iteratif & rekursif, similarity, checklist validasi, tabel pemain LCS, export CSV |
+| `/analysis` | Relasi DP + definisi X/Y/n/m, sequence X/Y, LCS iteratif & rekursif, similarity, pembanding acak, uji sensitivitas tie-breaker, checklist validasi, tabel pemain LCS, export CSV |
 | `/dp` | Tabel DP iteratif dan memo rekursif (sel −1 = tidak dikunjungi) dengan jalur backtracking |
-| `/performance` | Benchmark, grafik waktu & memori (Chart.js), kondisi eksperimen, export CSV |
+| `/performance` | Benchmark, grafik waktu / waktu per state potensial / alokasi heap (Chart.js), kompleksitas, kondisi eksperimen, export CSV |
 
 | Endpoint | Fungsi |
 |---|---|
@@ -1274,16 +1277,18 @@ Request `compare`/`dp-table` memakai format bagian 10.4 (`population.mode` = `al
 ### 20.3 Keputusan teknis
 
 - **Tabel DP bertipe `int32`** dalam satu slice kontigu: memori menjadi setengah dari `int` 64-bit (±1,25 GB untuk 17.660 × 17.660).
-- **Sentinel memo = −1**, sehingga nilai 0 yang sah bisa dibedakan dari sel yang belum dihitung.
+- **Sentinel memo = −1**, sehingga nilai 0 yang sah bisa dibedakan dari state yang belum dihitung.
+- **Gaya kode algoritma** mengikuti `TUBES.go`: komentar dan nama lokal berbahasa Indonesia, loop counter eksplisit (`i := 0; for i < n { ...; i += 1 }`), tanpa mengubah API yang diekspor, tabel `int32` kontigu, `sort.Slice`, sentinel, dan aturan backtracking.
 - **Tie-breaking rekonstruksi sama untuk kedua algoritma** (atas = kiri → pilih atas). Hasilnya, sequence LCS iteratif dan rekursif identik. Pengujian tetap memeriksa panjang dan validitas subsequence.
 - **Sampling deterministik**: partial Fisher–Yates dengan `math/rand` ber-seed pada populasi terurut ID, tanpa melihat Overall/Potential.
 - **ID duplikat**: semua baris yang ID-nya duplikat ditolak dan dilaporkan; tidak ada yang dipilih diam-diam.
 - **Satu komputasi berat dalam satu waktu** (semaphore) dan `runtime.GC()` di antara iteratif dan rekursif, agar dua tabel besar tidak tersimpan bersamaan.
-- **Benchmark** mengukur waktu di sekitar pemanggilan algoritma (termasuk alokasi tabel dan rekonstruksi) dengan jam monotonic beresolusi tinggi (`QueryPerformanceCounter` di Windows, `time.Now` di sistem lain). Satu sampel berlangsung minimal 1 ms: eksekusi yang lebih singkat diulang di dalam sampel lalu dirata-rata, sehingga n kecil tidak tercatat 0. Dilaporkan median dari beberapa pengulangan, serta `runtime.MemStats.TotalAlloc` untuk alokasi heap per eksekusi. Hasil diverifikasi sebelum diterima.
+- **Benchmark** mengukur waktu di sekitar pemanggilan algoritma (termasuk alokasi tabel dan rekonstruksi) dengan jam monotonic beresolusi tinggi (`QueryPerformanceCounter` di Windows, `time.Now` di sistem lain). Satu sampel berlangsung minimal 1 ms: eksekusi yang lebih singkat diulang di dalam sampel lalu dirata-rata, sehingga n kecil tidak tercatat 0. Dilaporkan median dari beberapa pengulangan, serta `runtime.MemStats.TotalAlloc` untuk alokasi heap per eksekusi. Alokasi heap **bukan** puncak RAM proses dan tidak menghitung stack rekursi. Sorting ranking `O(N log N)` disiapkan sebelum timer dan tidak ikut diukur; rekonstruksi `O(n + m)` ikut diukur. Hasil diverifikasi sebelum diterima.
+- **Kompleksitas.** Ukuran input n = |X|, m = |Y|; operasi dasar = membandingkan `X[i-1]` dengan `Y[j-1]` lalu mengisi satu state. Setiap state dihitung paling banyak sekali (iteratif tepat sekali, rekursif + memo paling banyak sekali), sehingga waktu `O(n × m)`. Pada Same Population n = m = N → `O(N²)` ditambah stack `O(N)` untuk rekursif. Contoh persamaan karakteristik pada materi 03b tidak dipaksakan ke LCS karena DP ini tidak dianalisis lewat relasi rekurens satu variabel.
 
 ### 20.4 Uji kelayakan ukuran populasi (hasil terukur)
 
-Diukur pada lingkungan pengembangan (Go 1.24, linux/amd64, Intel Xeon 2,30 GHz, 2 core, RAM 8 GB). Sampel deterministik seed 42, satu kali jalan. Ulangi di perangkat Anda sebelum mengutip angka ini di laporan.
+**Hasil aktual** pada lingkungan pengembangan (Go 1.24, linux/amd64, Intel Xeon 2,30 GHz, 2 core, RAM 8 GB). Sampel deterministik seed 42, satu kali jalan. “Memori proses” adalah pemakaian RAM proses (perkiraan), berbeda dengan alokasi heap per eksekusi di halaman Performa. Ulangi di perangkat Anda sebelum mengutip angka ini di laporan.
 
 | n | Panjang LCS | LCS Similarity | Iteratif | Rekursif + memo | Memori proses |
 |---:|---:|---:|---:|---:|---:|
@@ -1301,18 +1306,24 @@ Kesimpulan untuk bagian 17.2:
 - Benchmark website: ukuran 10–1.000 dengan 10 pengulangan (maks. n = 3.000, 20 pengulangan). Ukuran lebih besar dijalankan lewat `go test -bench`.
 - Export CSV tersedia untuk ranking, hasil LCS, dan benchmark.
 
-### 20.5 Pembanding urutan acak dan waktu per sel
+### 20.5 Pembanding urutan acak, sensitivitas tie-breaker, dan waktu per state
 
 Dua tambahan untuk mendukung tujuan analisis kompleksitas dan penafsiran hasil:
 
-**Pembanding urutan acak** (halaman Ranking dan Analisis LCS). Persentase LCS saja belum menjawab "seberapa mirip". Karena itu aplikasi mengacak sequence Overall sebanyak 5 kali (Fisher–Yates ber-seed, seed sama dengan seed populasi) dan menghitung panjang LCS terhadap setiap acakan. Panjang LCS ini dihitung dengan DP dua baris (`lcs.Length`, ruang O(m)) hanya sebagai patokan; dua implementasi utama yang dibandingkan tetap iteratif dan rekursif. Rasio = panjang LCS Overall vs Potential ÷ rata-rata panjang LCS acak. Sebagai acuan teori, LCS dua urutan acak berukuran N mendekati 2√N. Rasio hanya dibandingkan antar-populasi berukuran sama, karena nilainya ikut bertambah saat N membesar.
+**Pembanding urutan acak** (halaman Ranking dan Analisis LCS). Persentase LCS saja belum menjawab "seberapa mirip". Karena itu aplikasi mengacak sequence Overall sebanyak 30 kali (flag `-baseline-trials`; Fisher–Yates ber-seed, seed sama dengan seed populasi) dan menghitung panjang LCS terhadap setiap acakan. Setiap trial berbiaya O(N²), jadi untuk N besar jumlah trial dikurangi otomatis agar total state ≤ 10⁹ (minimal 5 trial); jumlah yang diminta dan yang dijalankan sama-sama dilaporkan, bersama seed, rata-rata, minimum, maksimum, dan rata-rata similarity. Panjang LCS ini dihitung dengan DP dua baris (`lcs.Length`, ruang O(m)) hanya sebagai patokan; dua implementasi utama yang dibandingkan tetap iteratif dan rekursif. Rasio = panjang LCS Overall vs Potential ÷ rata-rata panjang LCS acak. Sebagai *perkiraan teoretis* (bukan hasil ukur), LCS dua permutasi acak berukuran N mendekati 2√N. Rasio hanya dibandingkan antar-populasi berukuran sama, karena nilainya ikut bertambah saat N membesar.
 
-| N (sampel, seed 42) | LCS Overall vs Potential | Rata-rata LCS acak (5×) | Rasio |
-|---:|---:|---:|---:|
-| 500 | 116 (23,20%) | 39,0 (7,80%) | ±3,0× |
-| 5.000 | 973 (19,46%) | 135,0 (2,70%) | ±7,2× |
+Hasil aktual (server lokal, Go 1.27.5, windows/amd64, sampel seed 42, 30 trial):
 
-**Waktu per sel** (halaman Performa). Kolom "Iteratif / sel" dan "Rekursif / sel" = waktu median ÷ (n × m). Jika kompleksitas waktu O(n × m), nilai ini relatif stabil saat n bertambah. Contoh pengukuran (permutasi acak, seed 42, 10 pengulangan): dari n = 100 ke 2.000 jumlah sel naik 400×, sedangkan waktu per sel tetap ±1,8–2,5 ns (iteratif) dan ±5,3–6,4 ns (rekursif). Ulangi di perangkat Anda sebelum mengutip angka ini.
+| N | LCS Overall vs Potential | Rata-rata LCS acak | Min–maks acak | 2√N (teoretis) | Rasio |
+|---:|---:|---:|---:|---:|---:|
+| 500 | 116 (23,20%) | 39,97 (7,99%) | 36–44 | 44,7 | 2,90× |
+| 5.000 | 973 (19,46%) | 134,90 (2,70%) | 130–145 | 141,4 | 7,21× |
+
+**Uji sensitivitas tie-breaker** (halaman Analisis LCS). Overall/Potential bernilai bulat sehingga hampir semua pemain berada di kelompok seri (sampel 500: 499 pemain pada Overall, 494 pada Potential). Populasi yang sama diurutkan ulang dengan tie-breaker Player ID **menurun**, lalu hanya panjang LCS-nya dihitung (`lcs.Length`, memori O(N)). Hasil ini dilaporkan terpisah dan tidak mengubah hasil utama (Player ID menaik). Hasil aktual seed 42: N = 500 → 115 (selisih −1); N = 5.000 → 974 (selisih +1). Artinya pengaruh tie-breaker terhadap panjang LCS kecil pada sampel ini, tetapi tetap merupakan keterbatasan yang perlu disebut di laporan.
+
+**Waktu (ternormalisasi) per state potensial** (halaman Performa). Kolom "Iteratif / state" dan "Rekursif / state" = waktu median ÷ (n × m). Penyebut n × m adalah jumlah state *potensial*: iteratif mengisi semuanya, sedangkan rekursif + memo bisa hanya menghitung sebagian (kolom "State memo dihitung"). Jika kompleksitas waktu O(n × m), nilai ini relatif stabil saat n bertambah; garis yang datar adalah indikasi empiris, bukan bukti matematis. Contoh hasil pengukuran lama (permutasi acak, seed 42, 10 pengulangan): dari n = 100 ke 2.000 jumlah state naik 400×, sedangkan waktu per state tetap ±1,8–2,5 ns (iteratif) dan ±5,3–6,4 ns (rekursif). Ulangi di perangkat Anda sebelum mengutip angka ini.
+
+**Rasio rek/it** = waktu median rekursif ÷ waktu median iteratif pada n yang sama; tidak dihitung bila salah satu waktu di bawah resolusi timer. Titik yang di bawah resolusi timer tidak digambar sebagai 0.
 
 ### 20.6 File tambahan di luar struktur bagian 6
 

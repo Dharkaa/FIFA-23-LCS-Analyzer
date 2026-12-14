@@ -1,8 +1,13 @@
 // Package benchmark mengukur performa LCS iteratif dan rekursif pada input identik.
 //
-// Prosedur (README bagian 12.5): sequence disiapkan sebelum timer dimulai;
-// waktu yang diukur hanya algoritma (termasuk alokasi tabel DP/memo);
-// kedua algoritma dijalankan terpisah dan hasilnya diverifikasi.
+// Prosedur (README bagian 12.5): sequence disiapkan sebelum timer dimulai
+// (filter, sampling, dan sorting O(N log N) TIDAK ikut diukur); waktu yang diukur
+// adalah pemanggilan algoritma utuh: alokasi tabel DP/memo, pengisian state, dan
+// rekonstruksi O(n+m). Kedua algoritma dijalankan terpisah dan hasilnya diverifikasi.
+//
+// Alokasi heap per eksekusi diambil dari selisih runtime.MemStats.TotalAlloc dibagi
+// jumlah eksekusi. Angka ini BUKAN puncak pemakaian RAM proses dan tidak menghitung
+// stack goroutine (stack rekursi tidak dialokasikan sebagai heap).
 package benchmark
 
 import (
@@ -93,9 +98,9 @@ type Measurement struct {
 	RecursiveNs         int64   `json:"recursive_memo_ns"`
 	IterativeMinNs      int64   `json:"iterative_min_ns"`
 	RecursiveMinNs      int64   `json:"recursive_memo_min_ns"`
-	IterativeAllocBytes uint64  `json:"iterative_alloc_bytes"` // per eksekusi
+	IterativeAllocBytes uint64  `json:"iterative_alloc_bytes"` // alokasi heap (TotalAlloc) per eksekusi
 	RecursiveAllocBytes uint64  `json:"recursive_memo_alloc_bytes"`
-	RecursiveCellsRatio float64 `json:"recursive_cells_ratio"` // sel memo yang dihitung / n×m
+	RecursiveCellsRatio float64 `json:"recursive_cells_ratio"` // state memo yang dihitung / n×m
 	// Jumlah eksekusi di dalam satu sampel (≥ 1); waktu di atas sudah dibagi angka ini.
 	IterativeRunsPerSample int  `json:"iterative_runs_per_sample"`
 	RecursiveRunsPerSample int  `json:"recursive_memo_runs_per_sample"`
@@ -179,6 +184,11 @@ func run(reps int, fn func() lcs.Result) ([]int64, uint64, int, lcs.Result) {
 	return times, (after.TotalAlloc - before.TotalAlloc) / uint64(reps*inner), inner, res
 }
 
+// NowNs mengembalikan waktu monotonic resolusi tinggi dalam nanodetik (titik nol bebas):
+// QueryPerformanceCounter di Windows, time.Now di platform lain. Dipakai juga oleh
+// handler untuk mencatat waktu satu kali analisis.
+func NowNs() int64 { return nowNs() }
+
 func median(sorted []int64) int64 {
 	n := len(sorted)
 	if n%2 == 1 {
@@ -208,14 +218,15 @@ func Env() Environment {
 		CPUModel:  cpuModel(),
 		Timer: clockName() + " di sekitar pemanggilan algoritma (termasuk alokasi tabel DP/memo dan rekonstruksi); " +
 			"satu sampel ≥ 1 ms, eksekusi singkat diulang di dalam sampel lalu dirata-rata",
-		Statistic: "median dari beberapa pengulangan; alokasi = runtime.MemStats.TotalAlloc per eksekusi",
+		Statistic: "median dari beberapa pengulangan; alokasi heap = selisih runtime.MemStats.TotalAlloc per eksekusi (bukan puncak RAM, stack rekursi tidak termasuk)",
 	}
 }
 
 func cpuModel() string {
 	f, err := os.Open("/proc/cpuinfo")
 	if err != nil {
-		return ""
+		// Windows tidak punya /proc/cpuinfo; pakai identitas prosesor dari environment.
+		return strings.TrimSpace(os.Getenv("PROCESSOR_IDENTIFIER"))
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)

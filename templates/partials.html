@@ -4,6 +4,11 @@
     <div>
       <h2>Populasi analisis</h2>
       <p>Satu populasi yang sama dipakai untuk ranking Overall dan Potential. Filter dan sampel tidak memakai nilai Overall/Potential.</p>
+      <ol class="muted small pop-steps">
+        <li>Filter metadata (posisi, klub, usia) diterapkan <b>sekali</b> pada pemain valid.</li>
+        <li>Mode sampel: N pemain diambil secara acak deterministik dengan <b>seed</b> (Fisher–Yates parsial); seed yang sama selalu memberi anggota yang sama.</li>
+        <li>Populasi yang sama diurutkan dua kali: Overall ↓ dan Potential ↓. Bila nilainya seri, tie-breaker <b>Player ID ↑</b>.</li>
+      </ol>
     </div>
   </div>
   <div class="form-grid">
@@ -13,6 +18,7 @@
         <option value="sample">Sampel deterministik</option>
         <option value="all_valid">Seluruh pemain valid (setelah filter)</option>
       </select>
+      {{if gt .Max 100}}<div class="hint">Tabel DP 4 × (N+1)² byte per algoritma; 17.660 pemain ≈ 1,25 GB.</div>{{end}}
     </div>
     <div class="field" data-sample-only>
       <label for="f-size">Ukuran sampel (N)</label>

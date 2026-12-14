@@ -10,6 +10,7 @@
     last = d;
     render(d);
     App.renderBaseline(d);
+    App.renderTieSensitivity(d);
     $("results").classList.remove("hidden");
     App.store.set("lastRun", {
       criteria: d.population.criteria, size: d.population_size, lcs: d.lcs_length,

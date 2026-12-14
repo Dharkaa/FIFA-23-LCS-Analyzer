@@ -180,6 +180,10 @@
       this.noteEl.innerHTML = '<span class="badge badge-warning">⚠ Ukuran sampel melebihi batas aman ' + fmtInt(this.max) + "</span>";
     } else if (n && n > 2000) {
       this.noteEl.textContent = "Input besar: tabel DP ±" + fmtBytes(4 * (n + 1) * (n + 1)) + " per algoritma, proses dapat memakan beberapa detik.";
+    } else if (c.mode === "all_valid" && !hasFilter && limits.playerCount > 2000) {
+      var all = limits.playerCount;
+      this.noteEl.textContent = "Seluruh " + fmtInt(all) + " pemain: tabel DP ±" + fmtBytes(4 * (all + 1) * (all + 1)) +
+        " per algoritma (4 × (N+1)² byte). Pastikan RAM cukup; proses dapat memakan waktu lama.";
     } else {
       this.noteEl.textContent = "";
     }
@@ -298,15 +302,48 @@
       : b.ratio > 1.1
         ? "Urutan Overall dan Potential sedikit lebih mirip daripada urutan acak."
         : "Urutan Overall dan Potential tidak lebih mirip daripada urutan acak berukuran sama.";
-    note.textContent = "Urutan acak dibuat dengan mengacak sequence Overall sebanyak " + b.trials + " kali (seed " + b.seed +
-      "); panjang LCS-nya " + fmtInt(b.min_length) + "–" + fmtInt(b.max_length) + ". Sebagai acuan teori, LCS dua urutan acak berukuran N mendekati 2√N ≈ " +
-      nf1.format(b.theoretical_2sqrt_n) + ". " + verdict +
-      " Bandingkan rasio ini antar-populasi berukuran sama; persentase LCS cenderung mengecil saat N membesar.";
+    var kv = document.getElementById("baseline-kv");
+    if (kv) {
+      var trialsText = fmtInt(b.trials) + (b.requested_trials && b.requested_trials !== b.trials
+        ? " (diminta " + fmtInt(b.requested_trials) + ", dikurangi otomatis karena N besar)" : "");
+      kv.innerHTML =
+        "<dt>Jumlah trial</dt><dd>" + trialsText + "</dd>" +
+        "<dt>Seed</dt><dd>" + esc(b.seed) + "</dd>" +
+        "<dt>Rata-rata LCS acak</dt><dd>" + nf2.format(b.mean_length) + "</dd>" +
+        "<dt>Minimum – maksimum</dt><dd>" + fmtInt(b.min_length) + " – " + fmtInt(b.max_length) + "</dd>" +
+        "<dt>Rata-rata similarity acak</dt><dd>" + fmtPct(b.mean_similarity_percent) + "</dd>" +
+        "<dt>2√N (perkiraan teoretis)</dt><dd>≈ " + nf1.format(b.theoretical_2sqrt_n) + "</dd>";
+    }
+    note.textContent = "Urutan acak dibuat dengan mengacak sequence Overall (Fisher–Yates ber-seed) sebanyak " + fmtInt(b.trials) + " kali; " +
+      "setiap trial dihitung LCS-nya terhadap sequence Overall. Nilai 2√N adalah perkiraan teoretis asimtotik untuk dua permutasi acak, bukan hasil pengukuran. " +
+      verdict + " Bandingkan rasio ini antar-populasi berukuran sama; persentase LCS cenderung mengecil saat N membesar.";
+  }
+
+  // Uji sensitivitas tie-breaker: eksperimen terpisah, tidak mengubah hasil utama.
+  function renderTieSensitivity(d) {
+    var card = document.getElementById("tie-card"), t = d.tie_sensitivity;
+    if (!card) return;
+    if (!t) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+    var delta = t.delta === 0 ? "0 (tidak berubah)" : (t.delta > 0 ? "+" : "−") + fmtInt(Math.abs(t.delta));
+    document.getElementById("tie-kv").innerHTML =
+      "<dt>Aturan utama</dt><dd>" + esc(t.main_rule) + "</dd>" +
+      "<dt>Panjang LCS (utama)</dt><dd>" + fmtInt(t.main_length) + " (" + fmtPct(t.main_similarity_percent) + ")</dd>" +
+      "<dt>Aturan alternatif</dt><dd>" + esc(t.alt_rule) + "</dd>" +
+      "<dt>Panjang LCS (alternatif)</dt><dd>" + fmtInt(t.alt_length) + " (" + fmtPct(t.alt_similarity_percent) + ")</dd>" +
+      "<dt>Selisih</dt><dd>" + delta + "</dd>" +
+      "<dt>Pemain dengan nilai seri</dt><dd>Overall " + fmtInt(t.tied_overall) + " · Potential " + fmtInt(t.tied_potential) + " dari " + fmtInt(d.population_size) + "</dd>";
+    var pct = d.population_size > 0 ? 100 * Math.abs(t.delta) / d.population_size : 0;
+    document.getElementById("tie-note").textContent =
+      "Overall dan Potential berupa bilangan bulat sehingga banyak pemain bernilai sama; urutan di dalam kelompok seri ditentukan tie-breaker. " +
+      (t.delta === 0 ? "Pada populasi ini, mengganti tie-breaker tidak mengubah panjang LCS."
+        : "Pada populasi ini, mengganti tie-breaker mengubah panjang LCS sebesar " + fmtPct(pct) + " dari N.") +
+      " Hasil utama tetap memakai Player ID ascending; angka alternatif hanya untuk menilai sensitivitas.";
   }
 
   window.App = {
     limits: limits, esc: esc, fmtInt: fmtInt, fmtPct: fmtPct, fmtMs: fmtMs, fmtBytes: fmtBytes,
     api: api, store: store, downloadCSV: downloadCSV, setBusy: setBusy,
-    PopulationForm: PopulationForm, renderSeq: renderSeq, renderBaseline: renderBaseline
+    PopulationForm: PopulationForm, renderSeq: renderSeq, renderBaseline: renderBaseline, renderTieSensitivity: renderTieSensitivity
   };
 })();

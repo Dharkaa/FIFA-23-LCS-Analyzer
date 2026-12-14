@@ -1,7 +1,8 @@
 {{define "content"}}
 <section class="page-header">
   <h1>Ranking Comparison</h1>
-  <p>Bentuk satu populasi, urutkan salinannya berdasarkan Overall dan Potential (tie-breaker: Player ID ascending), lalu bandingkan kedua sequence dengan LCS.</p>
+  <p>Bentuk satu populasi, urutkan salinannya berdasarkan Overall dan Potential (tie-breaker: Player ID ascending), lalu bandingkan kedua sequence dengan LCS.
+    Filter diterapkan sekali sebelum ranking dibuat, sampel diambil dengan seed tanpa melihat Overall/Potential, dan sorting <code>O(N log N)</code> adalah tahap persiapan yang terpisah dari LCS.</p>
 </section>
 
 {{template "population-form" (dict "DefaultSize" 500 "Max" .Limits.MaxPopulation "Button" "Compare Rankings")}}
@@ -20,6 +21,7 @@
       <span class="badge badge-lcs" id="baseline-ratio-badge"></span>
     </div>
     <div class="bars" id="baseline-bars"></div>
+    <dl class="kv mt" id="baseline-kv"></dl>
     <p class="muted small" id="baseline-note" style="margin-bottom:0"></p>
   </section>
 
@@ -57,4 +59,4 @@
 </div>
 {{end}}
 
-{{define "scripts"}}<script src="/static/js/ranking.js"></script>{{end}}
+{{define "scripts"}}<script src="/static/js/ranking.js?v=2"></script>{{end}}
